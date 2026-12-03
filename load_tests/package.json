@@ -1,0 +1,18 @@
+{
+  "name": "geostream-load-tests",
+  "version": "1.0.0",
+  "description": "GeoStream autocannon load test scripts",
+  "type": "commonjs",
+  "scripts": {
+    "events:1k":    "node autocannon_events.js --devices 1000    --duration 60",
+    "events:10k":   "node autocannon_events.js --devices 10000   --duration 60",
+    "events:100k":  "node autocannon_events.js --devices 100000  --duration 120",
+    "analytics":    "node autocannon_analytics.js --connections 50 --duration 60",
+    "geofences":    "node autocannon_geofences.js --connections 50 --duration 60",
+    "mixed":        "node autocannon_mixed.js --duration 120"
+  },
+  "dependencies": {
+    "autocannon": "^7.15.0",
+    "uuid": "^9.0.1"
+  }
+}

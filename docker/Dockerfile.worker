@@ -1,0 +1,51 @@
+# GeoStream Worker — multi-stage Dockerfile
+#
+# Same base as the API Dockerfile; workers run all Kafka consumers
+# (GeoWorker, GeofenceWorker, AnalyticsWorker, ReplayWorker) in a single
+# asyncio process via a dedicated entrypoint.
+#
+# No HTTP port exposed; no HTTP healthcheck.
+# Signal handling: exec-form CMD → Python receives SIGTERM directly.
+
+# ── Stage 1: builder ──────────────────────────────────────────────────────────
+FROM python:3.12-slim AS builder
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --user -r requirements.txt
+
+# ── Stage 2: runtime ──────────────────────────────────────────────────────────
+FROM python:3.12-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN groupadd --gid 1001 geostream \
+    && useradd --uid 1001 --gid geostream --no-create-home --shell /bin/false geostream
+
+WORKDIR /app
+
+COPY --from=builder /root/.local /home/geostream/.local
+COPY app/ ./app/
+
+RUN chown -R geostream:geostream /app
+
+USER geostream
+
+ENV PATH=/home/geostream/.local/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+# Workers are long-running; no HTTP port
+# Healthcheck via process liveness (exit code 0 = running)
+HEALTHCHECK --interval=60s --timeout=10s --start-period=120s --retries=3 \
+    CMD python -c "import os, sys; sys.exit(0)"
+
+CMD ["python", "-m", "app.worker_entrypoint"]

@@ -1,0 +1,135 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+*.cover
+coverage.xml
+*.coveragerc
+
+# Type checking
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Ruff
+.ruff_cache/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Docker
+docker-compose.local.yml
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Alembic (do NOT ignore versions — they are source code)
+# alembic/versions/ — intentionally not ignored
+
+# Secrets
+*.pem
+*.key
+*.crt
+nginx/certs/
+
+# Node.js / Frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.eslintcache
+
+# Local databases & backups
+backups/
+*.dump
+*.dump.gz
+*.db
+*.sqlite
+*.sqlite3
+
+# Scratch / temporary / stray workspace files
+_phase*_main_patch.txt
+cmd.txt
+e*claude_project*/
+
+# Node.js / Frontend / Load tests
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.eslintcache
+
+# Database dumps & local SQLite files
+backups/
+*.dump
+*.dump.gz
+*.db
+*.sqlite
+*.sqlite3
+
+# Local scratch / temporary patch notes
+cmd.txt
+_phase*_main_patch.txt
+e*claude_project*/
+
+# Node.js / Frontend / Load Tests
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+.eslintcache
+
+# Backups & local databases
+backups/
+*.dump
+*.dump.gz
+*.db
+*.sqlite
+*.sqlite3
+
+# Scratch / temporary / stray artifacts
+_phase*_main_patch.txt
+cmd.txt
+e*claude_project*/
