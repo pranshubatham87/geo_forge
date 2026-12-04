@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,8 +13,18 @@ from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.auth import InvalidTokenError, decode_access_token
 
-# auto_error=False so we can raise 401 (not 403) for missing credentials
-_bearer = HTTPBearer(auto_error=False)
+
+class _Bearer401(HTTPBearer):
+    """HTTPBearer that raises 401 (not 403) when Authorization header is absent."""
+
+    async def __call__(self, request: Request) -> HTTPAuthorizationCredentials | None:
+        try:
+            return await super().__call__(request)
+        except HTTPException:
+            raise HTTPException(status_code=401, detail="Bearer token required.")
+
+
+_bearer = _Bearer401(auto_error=True)
 
 # ---------------------------------------------------------------------------
 # Role ordering — higher index = more privileged
@@ -27,7 +37,7 @@ _ROLE_RANK: dict[str, int] = {
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """
@@ -43,8 +53,6 @@ async def get_current_user(
     We deliberately do NOT trust the role in the token for authorization checks;
     we reload it from the DB so revoked role changes take effect immediately.
     """
-    if credentials is None:
-        raise InvalidTokenError("Bearer token required.")
     payload = decode_access_token(credentials.credentials)
 
     try:
