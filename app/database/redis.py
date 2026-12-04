@@ -24,7 +24,7 @@ def init_redis(
     """
     global _redis
 
-    pool = ConnectionPool.from_url(
+    pool: ConnectionPool = ConnectionPool.from_url(
         redis_url,
         max_connections=max_connections,
         socket_timeout=socket_timeout,
@@ -40,7 +40,7 @@ async def close_redis() -> None:
     """Close all Redis connections. Called from lifespan teardown."""
     global _redis
     if _redis is not None:
-        await _redis.aclose()
+        await _redis.aclose()  # type: ignore[attr-defined]
         logger.info("redis_client_closed")
         _redis = None
 

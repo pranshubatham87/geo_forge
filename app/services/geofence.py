@@ -114,7 +114,7 @@ async def get_geofence_events(
     *,
     limit: int = 50,
     offset: int = 0,
-) -> GeofenceTransitionListResponse:
+) -> GeofenceTransitionListResponse | None:
     """
     Return paginated geofence transition events for a specific geofence.
 

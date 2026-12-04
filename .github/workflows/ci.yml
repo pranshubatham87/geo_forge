@@ -63,7 +63,7 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://placeholder:placeholder@localhost:5432/placeholder
           KAFKA_BOOTSTRAP_SERVERS: localhost:9092
           REDIS_URL: redis://localhost:6379/0
-          SECRET_KEY: test-secret-key-for-ci-only
+          SECRET_KEY: ci-only-secret-key-not-for-production-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
       - name: Upload coverage
         uses: codecov/codecov-action@v4
@@ -148,8 +148,8 @@ jobs:
           DATABASE_URL: postgresql+asyncpg://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/${{ env.POSTGRES_DB }}
           KAFKA_BOOTSTRAP_SERVERS: localhost:9092
           REDIS_URL: redis://localhost:6379/0
-          SECRET_KEY: test-secret-key-for-ci-only
-          ENVIRONMENT: test
+          SECRET_KEY: ci-only-secret-key-not-for-production-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          ENVIRONMENT: testing
 
   docker-build:
     name: Docker Build
