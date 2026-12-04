@@ -13,7 +13,8 @@ from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.auth import InvalidTokenError, decode_access_token
 
-_bearer = HTTPBearer(auto_error=True)
+# auto_error=False so we can raise 401 (not 403) for missing credentials
+_bearer = HTTPBearer(auto_error=False)
 
 # ---------------------------------------------------------------------------
 # Role ordering — higher index = more privileged
@@ -26,7 +27,7 @@ _ROLE_RANK: dict[str, int] = {
 
 
 async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: AsyncSession = Depends(get_db),
 ) -> User:
     """
@@ -42,6 +43,8 @@ async def get_current_user(
     We deliberately do NOT trust the role in the token for authorization checks;
     we reload it from the DB so revoked role changes take effect immediately.
     """
+    if credentials is None:
+        raise InvalidTokenError("Bearer token required.")
     payload = decode_access_token(credentials.credentials)
 
     try:
