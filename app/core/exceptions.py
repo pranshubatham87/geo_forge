@@ -1,23 +1,23 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-
 # ---------------------------------------------------------------------------
 # Standard error response schema
 # ---------------------------------------------------------------------------
+
 
 class ErrorDetail(BaseModel):
     code: str
     message: str
     request_id: str
-    details: Optional[dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -29,7 +29,7 @@ def _make_error_response(
     message: str,
     request_id: str,
     status_code: int,
-    details: Optional[dict[str, Any]] = None,
+    details: dict[str, Any] | None = None,
 ) -> JSONResponse:
     body = ErrorResponse(
         error=ErrorDetail(
@@ -53,12 +53,14 @@ def _get_request_id(request: Request) -> str:
 # Domain exceptions
 # ---------------------------------------------------------------------------
 
+
 class GeoStreamError(Exception):
     """Base class for all application errors."""
+
     status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
     code: str = "INTERNAL_ERROR"
 
-    def __init__(self, message: str, details: Optional[dict[str, Any]] = None) -> None:
+    def __init__(self, message: str, details: dict[str, Any] | None = None) -> None:
         super().__init__(message)
         self.message = message
         self.details = details
@@ -126,6 +128,7 @@ class RateLimitExceededError(GeoStreamError):
 # Exception handlers — registered at application startup
 # ---------------------------------------------------------------------------
 
+
 async def geostream_exception_handler(request: Request, exc: GeoStreamError) -> JSONResponse:
     return _make_error_response(
         code=exc.code,
@@ -157,6 +160,7 @@ async def validation_exception_handler(
 
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     from app.core.logging import get_logger
+
     logger = get_logger(__name__)
     logger.error(
         "unhandled_exception",

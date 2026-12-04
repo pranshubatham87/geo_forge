@@ -13,6 +13,7 @@ Security:
 - Invalid or expired tokens cause an immediate close with code 4001.
 - Cross-tenant data isolation is enforced in ConnectionManager.broadcast_to_tenant.
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect

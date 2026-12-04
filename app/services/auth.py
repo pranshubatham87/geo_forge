@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHashError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from app.core.config import get_settings
 from app.core.exceptions import GeoStreamError
@@ -31,6 +31,7 @@ _TOKEN_TYPE_REFRESH = "refresh"
 
 class AuthenticationError(GeoStreamError):
     """Raised when credentials are invalid or the token cannot be verified."""
+
     status_code = 401
     code = "AUTHENTICATION_FAILED"
 
@@ -46,6 +47,7 @@ class InvalidTokenError(AuthenticationError):
 # ---------------------------------------------------------------------------
 # Password hashing — Argon2id
 # ---------------------------------------------------------------------------
+
 
 def hash_password(plain: str) -> str:
     """Hash a plain-text password with Argon2id. Returns the encoded hash string."""
@@ -77,6 +79,7 @@ def password_needs_rehash(hashed: str) -> bool:
 # JWT — HS256
 # ---------------------------------------------------------------------------
 
+
 def _secret() -> str:
     return get_settings().SECRET_KEY.get_secret_value()
 
@@ -88,7 +91,7 @@ def create_access_token(
 ) -> str:
     """Create a short-lived access JWT (HS256)."""
     settings = get_settings()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     exp = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     payload: dict[str, Any] = {
         "sub": str(user_id),
@@ -108,7 +111,7 @@ def create_refresh_token(
 ) -> str:
     """Create a long-lived refresh JWT (HS256). Contains no role — role comes from DB on refresh."""
     settings = get_settings()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
     exp = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
     payload: dict[str, Any] = {
         "sub": str(user_id),

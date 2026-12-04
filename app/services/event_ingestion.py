@@ -18,11 +18,11 @@ Security invariants:
   - Device lookup includes WHERE tenant_id = :tenant_id.
   - Raw coordinates are never written to logs (censor processor handles that).
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from aiokafka import AIOKafkaProducer
 from aiokafka.errors import KafkaError
@@ -67,6 +67,7 @@ async def _check_redis_dedup(redis: Redis, event_id: uuid.UUID) -> bool:
     Fail open: if Redis is unavailable, returns True (allow through; PG constraint catches dupes).
     """
     from redis.exceptions import RedisError
+
     key = _dedup_key(event_id)
     try:
         inserted = await redis.set(key, "1", ex=_DEDUP_TTL_SECONDS, nx=True)
@@ -125,7 +126,7 @@ async def ingest_batch(
     settings = get_settings()
     tenant_id = current_user.tenant_id
     batch_id = uuid.uuid4()
-    now = datetime.now(tz=timezone.utc)
+    now = datetime.now(tz=UTC)
 
     # 1. Rate limit: charge the whole batch up front
     await check_and_increment_rate_limit(
@@ -265,8 +266,8 @@ async def _process_single_event(
         processing_state=processing_state,
     )
 
-    kafka_partition: Optional[int] = None
-    kafka_offset: Optional[int] = None
+    kafka_partition: int | None = None
+    kafka_offset: int | None = None
 
     # d. Produce to Kafka via the injected producer — durable acceptance boundary.
     # Using kafka_producer directly (not the module-level produce()) so the caller
@@ -292,7 +293,6 @@ async def _process_single_event(
         # Kafka produce failed — event NOT durably accepted.
         # Roll back the Redis dedup key so a client retry can succeed.
         try:
-            from redis.exceptions import RedisError
             await redis.delete(_dedup_key(event.event_id))
         except Exception:
             pass

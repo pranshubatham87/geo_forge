@@ -11,9 +11,8 @@ Usage in app lifespan:
     # ... after app = FastAPI():
     instrument_app(app)
 """
-from __future__ import annotations
 
-from typing import Optional
+from __future__ import annotations
 
 from opentelemetry import trace
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
@@ -29,7 +28,7 @@ logger = get_logger(__name__)
 def setup_tracing(
     service_name: str,
     service_version: str,
-    otlp_endpoint: Optional[str],
+    otlp_endpoint: str | None,
 ) -> None:
     """
     Initialize OpenTelemetry tracing.
@@ -40,15 +39,18 @@ def setup_tracing(
 
     When otlp_endpoint is set, spans are batched and sent via OTLP gRPC.
     """
-    resource = Resource.create({
-        "service.name": service_name,
-        "service.version": service_version,
-    })
+    resource = Resource.create(
+        {
+            "service.name": service_name,
+            "service.version": service_version,
+        }
+    )
     provider = TracerProvider(resource=resource)
 
     if otlp_endpoint:
         try:
             from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+
             exporter = OTLPSpanExporter(endpoint=otlp_endpoint, insecure=True)
             provider.add_span_processor(BatchSpanProcessor(exporter))
             logger.info(

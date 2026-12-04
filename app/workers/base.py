@@ -10,6 +10,7 @@ Failure modes:
   - Kafka error on poll: log, retry after POLL_RETRY_DELAY_S
   - Worker task cancelled: consumer is stopped cleanly in finally block
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -34,6 +35,7 @@ class BaseKafkaWorker(ABC):
       - group_id (class attribute)
       - process_message(msg) -> None
     """
+
     topic: str
     group_id: str
 
@@ -52,9 +54,7 @@ class BaseKafkaWorker(ABC):
             enable_auto_commit=False,
         )
         await self._consumer.start()
-        self._task = asyncio.create_task(
-            self._run_loop(), name=f"{self.group_id}-loop"
-        )
+        self._task = asyncio.create_task(self._run_loop(), name=f"{self.group_id}-loop")
         logger.info("kafka_worker_started", worker=self.group_id, topic=self.topic)
 
     async def stop(self) -> None:

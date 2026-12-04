@@ -4,22 +4,26 @@ These tests use httpx AsyncClient against the FastAPI app without real
 infrastructure — dependencies are mocked to verify endpoint behavior in
 both healthy and degraded states.
 """
+
 from __future__ import annotations
+
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from unittest.mock import patch, AsyncMock
 
 
 @pytest.fixture
 def app_with_mocks(valid_env):
     """Create the FastAPI app with lifespan bypassed."""
     from app.core.config import get_settings
+
     get_settings()  # warm the cache with valid_env
 
     # Import app.main BEFORE patching so patch() can resolve the module namespace.
     import app.main as _app_main  # noqa: F401
+
     with (
         patch("app.main.init_engine"),
         patch("app.main.init_redis"),
@@ -28,6 +32,7 @@ def app_with_mocks(valid_env):
         patch("app.main.configure_logging"),
     ):
         from app.main import create_app
+
         return create_app()
 
 
@@ -54,9 +59,21 @@ class TestLiveness:
 class TestReadiness:
     async def test_all_healthy_returns_200(self, client):
         with (
-            patch("app.api.routes.health.check_database_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health.check_redis_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health._check_kafka_health", new_callable=AsyncMock, return_value=True),
+            patch(
+                "app.api.routes.health.check_database_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health.check_redis_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health._check_kafka_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
         ):
             response = await client.get("/health/ready")
         assert response.status_code == 200
@@ -66,9 +83,21 @@ class TestReadiness:
 
     async def test_db_down_returns_503(self, client):
         with (
-            patch("app.api.routes.health.check_database_health", new_callable=AsyncMock, return_value=False),
-            patch("app.api.routes.health.check_redis_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health._check_kafka_health", new_callable=AsyncMock, return_value=True),
+            patch(
+                "app.api.routes.health.check_database_health",
+                new_callable=AsyncMock,
+                return_value=False,
+            ),
+            patch(
+                "app.api.routes.health.check_redis_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health._check_kafka_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
         ):
             response = await client.get("/health/ready")
         assert response.status_code == 503
@@ -78,9 +107,21 @@ class TestReadiness:
 
     async def test_redis_down_returns_503(self, client):
         with (
-            patch("app.api.routes.health.check_database_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health.check_redis_health", new_callable=AsyncMock, return_value=False),
-            patch("app.api.routes.health._check_kafka_health", new_callable=AsyncMock, return_value=True),
+            patch(
+                "app.api.routes.health.check_database_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health.check_redis_health",
+                new_callable=AsyncMock,
+                return_value=False,
+            ),
+            patch(
+                "app.api.routes.health._check_kafka_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
         ):
             response = await client.get("/health/ready")
         assert response.status_code == 503
@@ -88,9 +129,21 @@ class TestReadiness:
 
     async def test_kafka_down_returns_503(self, client):
         with (
-            patch("app.api.routes.health.check_database_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health.check_redis_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health._check_kafka_health", new_callable=AsyncMock, return_value=False),
+            patch(
+                "app.api.routes.health.check_database_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health.check_redis_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health._check_kafka_health",
+                new_callable=AsyncMock,
+                return_value=False,
+            ),
         ):
             response = await client.get("/health/ready")
         assert response.status_code == 503
@@ -98,18 +151,42 @@ class TestReadiness:
 
     async def test_correlation_id_in_response(self, client):
         with (
-            patch("app.api.routes.health.check_database_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health.check_redis_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health._check_kafka_health", new_callable=AsyncMock, return_value=True),
+            patch(
+                "app.api.routes.health.check_database_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health.check_redis_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health._check_kafka_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
         ):
             response = await client.get("/health/ready", headers={"X-Correlation-ID": "test-123"})
         assert response.headers["X-Correlation-ID"] == "test-123"
 
     async def test_correlation_id_generated_if_absent(self, client):
         with (
-            patch("app.api.routes.health.check_database_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health.check_redis_health", new_callable=AsyncMock, return_value=True),
-            patch("app.api.routes.health._check_kafka_health", new_callable=AsyncMock, return_value=True),
+            patch(
+                "app.api.routes.health.check_database_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health.check_redis_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
+            patch(
+                "app.api.routes.health._check_kafka_health",
+                new_callable=AsyncMock,
+                return_value=True,
+            ),
         ):
             response = await client.get("/health/ready")
         assert "X-Correlation-ID" in response.headers

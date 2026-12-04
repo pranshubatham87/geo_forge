@@ -5,12 +5,12 @@ Security invariants:
   - tenant_id is always taken from current_user.tenant_id, never from the request body.
   - All queries include WHERE tenant_id = :tenant_id.
 """
+
 from __future__ import annotations
 
 import uuid
-from typing import Optional
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.schemas.replay import (
@@ -77,12 +77,10 @@ async def get_replay_job(
     job_id: uuid.UUID,
     tenant_id: uuid.UUID,
     db: AsyncSession,
-) -> Optional[ReplayJobResponse]:
+) -> ReplayJobResponse | None:
     """Return a single replay job, scoped to tenant. Returns None if not found."""
     result = await db.execute(
-        select(ReplayJob)
-        .where(ReplayJob.id == job_id)
-        .where(ReplayJob.tenant_id == tenant_id)
+        select(ReplayJob).where(ReplayJob.id == job_id).where(ReplayJob.tenant_id == tenant_id)
     )
     job = result.scalar_one_or_none()
     return _to_response(job) if job is not None else None
@@ -122,7 +120,7 @@ async def cancel_replay_job(
     job_id: uuid.UUID,
     tenant_id: uuid.UUID,
     db: AsyncSession,
-) -> Optional[ReplayJobResponse]:
+) -> ReplayJobResponse | None:
     """
     Cancel a PENDING or RUNNING replay job by marking it INTERRUPTED.
 
@@ -130,9 +128,7 @@ async def cancel_replay_job(
     (COMPLETED, FAILED, INTERRUPTED).
     """
     result = await db.execute(
-        select(ReplayJob)
-        .where(ReplayJob.id == job_id)
-        .where(ReplayJob.tenant_id == tenant_id)
+        select(ReplayJob).where(ReplayJob.id == job_id).where(ReplayJob.tenant_id == tenant_id)
     )
     job = result.scalar_one_or_none()
     if job is None:

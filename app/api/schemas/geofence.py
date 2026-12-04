@@ -8,26 +8,25 @@ Polygon rules (enforced at the Pydantic layer, before any DB call):
   - Minimum 4 coordinate pairs (3 unique vertices + closing = smallest valid triangle).
   - Maximum 1000 coordinate pairs (practical cap to prevent huge polygons).
 """
+
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any, List, Optional
+from typing import Any
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class PolygonGeometry(BaseModel):
     """GeoJSON Polygon geometry with ring validation."""
 
     type: str = Field(..., pattern=r"^Polygon$")
-    coordinates: List[List[List[float]]]
+    coordinates: list[list[list[float]]]
 
     @field_validator("coordinates")
     @classmethod
-    def validate_polygon_coordinates(
-        cls, v: List[List[List[float]]]
-    ) -> List[List[List[float]]]:
+    def validate_polygon_coordinates(cls, v: list[list[list[float]]]) -> list[list[list[float]]]:
         if not v or len(v) == 0:
             raise ValueError("Polygon must have at least one ring.")
 
@@ -56,9 +55,7 @@ class PolygonGeometry(BaseModel):
                     f"Longitude {lon} at index {idx} is out of WGS84 bounds [-180, 180]."
                 )
             if not (-90.0 <= lat <= 90.0):
-                raise ValueError(
-                    f"Latitude {lat} at index {idx} is out of WGS84 bounds [-90, 90]."
-                )
+                raise ValueError(f"Latitude {lat} at index {idx} is out of WGS84 bounds [-90, 90].")
 
         # Closed ring: first coord == last coord
         if ring[0] != ring[-1]:
@@ -101,7 +98,7 @@ class GeofenceTransitionEventResponse(BaseModel):
 
 
 class GeofenceTransitionListResponse(BaseModel):
-    items: List[GeofenceTransitionEventResponse]
+    items: list[GeofenceTransitionEventResponse]
     total: int
     limit: int
     offset: int

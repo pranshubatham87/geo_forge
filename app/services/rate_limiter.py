@@ -20,6 +20,7 @@ This is a fixed-window counter, not a sliding window. It is intentionally simple
 Failure mode: if Redis is unavailable, rate limiting is skipped (fail open),
 preventing Redis outage from blocking event ingestion. This is logged at WARNING level.
 """
+
 from __future__ import annotations
 
 import time

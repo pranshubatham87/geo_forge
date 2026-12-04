@@ -5,6 +5,7 @@ Verifies:
 2. upgrade() and downgrade() are defined
 3. Required columns are present for each table (guards against ORM/migration drift)
 """
+
 from __future__ import annotations
 
 import ast
@@ -55,10 +56,12 @@ class TestMigrationColumnCoverage:
     # --- device_geofence_states table name (P0-R2) ---
     def test_device_geofence_states_uses_plural_tablename(self):
         src = _load_migration_source()
-        assert '"device_geofence_states"' in src, \
-            "Table must be 'device_geofence_states' (plural) to match ORM __tablename__"
-        assert '"device_geofence_state",' not in src, \
-            "'device_geofence_state' (singular) would mismatch the ORM"
+        assert (
+            '"device_geofence_states"' in src
+        ), "Table must be 'device_geofence_states' (plural) to match ORM __tablename__"
+        assert (
+            '"device_geofence_state",' not in src
+        ), "'device_geofence_state' (singular) would mismatch the ORM"
 
     # --- geofences.created_by (P0-R3) ---
     def test_geofences_has_created_by_column(self):
@@ -70,7 +73,7 @@ class TestMigrationColumnCoverage:
     def test_latest_device_locations_has_tenant_id(self):
         src = _load_migration_source()
         assert '"latest_device_locations"' in src
-        assert 'ix_latest_device_locations_tenant_id' in src
+        assert "ix_latest_device_locations_tenant_id" in src
 
     # --- spatial_aggregations.computed_at (P0-R5) ---
     def test_spatial_aggregations_has_computed_at(self):
@@ -94,7 +97,7 @@ class TestMigrationColumnCoverage:
     def test_geofence_transition_events_has_tenant_id(self):
         src = _load_migration_source()
         assert '"geofence_transition_events"' in src
-        assert 'ix_geofence_transitions_tenant_id' in src
+        assert "ix_geofence_transitions_tenant_id" in src
 
     # --- location_events.point_geom nullable=True (P0-R8) ---
     def test_location_events_point_geom_is_nullable(self):

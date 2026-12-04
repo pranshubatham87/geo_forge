@@ -5,6 +5,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 class RegisterRequest(BaseModel):
     """Create a new tenant and its first admin user in a single call."""
+
     tenant_name: str = Field(..., min_length=1, max_length=255)
     tenant_slug: str = Field(
         ...,
@@ -48,6 +49,7 @@ class TokenResponse(BaseModel):
 
 class AccessTokenResponse(BaseModel):
     """Returned by the refresh endpoint — only issues a new access token."""
+
     access_token: str
     token_type: str = "bearer"
     expires_in: int

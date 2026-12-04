@@ -1,14 +1,16 @@
 """Unit tests for app/kafka/schemas.py — pure serialization, no infrastructure."""
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 class TestBuildLocationEventMessage:
     def _build(self, **overrides):
         from app.kafka.schemas import build_location_event_message
+
         defaults = dict(
             event_id=uuid.uuid4(),
             device_id=uuid.uuid4(),
@@ -17,8 +19,8 @@ class TestBuildLocationEventMessage:
             longitude=-122.4194,
             speed=55.0,
             heading=180.0,
-            event_timestamp=datetime(2024, 1, 15, 12, 0, 0, tzinfo=timezone.utc),
-            ingested_at=datetime(2024, 1, 15, 12, 0, 1, tzinfo=timezone.utc),
+            event_timestamp=datetime(2024, 1, 15, 12, 0, 0, tzinfo=UTC),
+            ingested_at=datetime(2024, 1, 15, 12, 0, 1, tzinfo=UTC),
             processing_state="DURABLY_ACCEPTED",
         )
         defaults.update(overrides)
@@ -59,7 +61,7 @@ class TestBuildLocationEventMessage:
         assert parsed["processing_state"] == "LATE"
 
     def test_timestamps_are_iso_strings(self):
-        ts = datetime(2024, 6, 1, 8, 30, 0, tzinfo=timezone.utc)
+        ts = datetime(2024, 6, 1, 8, 30, 0, tzinfo=UTC)
         parsed = json.loads(self._build(event_timestamp=ts, ingested_at=ts))
         assert isinstance(parsed["event_timestamp"], str)
         assert isinstance(parsed["ingested_at"], str)
@@ -70,9 +72,17 @@ class TestBuildLocationEventMessage:
     def test_all_required_fields_present(self):
         parsed = json.loads(self._build())
         required = {
-            "schema_version", "event_id", "device_id", "tenant_id",
-            "latitude", "longitude", "speed", "heading",
-            "event_timestamp", "ingested_at", "processing_state",
+            "schema_version",
+            "event_id",
+            "device_id",
+            "tenant_id",
+            "latitude",
+            "longitude",
+            "speed",
+            "heading",
+            "event_timestamp",
+            "ingested_at",
+            "processing_state",
         }
         assert required.issubset(set(parsed.keys()))
 
@@ -80,6 +90,7 @@ class TestBuildLocationEventMessage:
 class TestParseLocationEventMessage:
     def _round_trip(self, **overrides):
         from app.kafka.schemas import build_location_event_message, parse_location_event_message
+
         raw = build_location_event_message(
             event_id=uuid.uuid4(),
             device_id=uuid.uuid4(),
@@ -88,8 +99,8 @@ class TestParseLocationEventMessage:
             longitude=-122.4194,
             speed=None,
             heading=None,
-            event_timestamp=datetime(2024, 1, 15, 12, tzinfo=timezone.utc),
-            ingested_at=datetime(2024, 1, 15, 12, 0, 1, tzinfo=timezone.utc),
+            event_timestamp=datetime(2024, 1, 15, 12, tzinfo=UTC),
+            ingested_at=datetime(2024, 1, 15, 12, 0, 1, tzinfo=UTC),
             processing_state="DURABLY_ACCEPTED",
             **overrides,
         )
@@ -101,7 +112,9 @@ class TestParseLocationEventMessage:
 
     def test_roundtrip_preserves_event_id(self):
         event_id = uuid.uuid4()
-        raw_msg = __import__("app.kafka.schemas", fromlist=["build_location_event_message"]).build_location_event_message(
+        raw_msg = __import__(
+            "app.kafka.schemas", fromlist=["build_location_event_message"]
+        ).build_location_event_message(
             event_id=event_id,
             device_id=uuid.uuid4(),
             tenant_id=uuid.uuid4(),
@@ -109,23 +122,28 @@ class TestParseLocationEventMessage:
             longitude=0.0,
             speed=None,
             heading=None,
-            event_timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
-            ingested_at=datetime(2024, 1, 1, tzinfo=timezone.utc),
+            event_timestamp=datetime(2024, 1, 1, tzinfo=UTC),
+            ingested_at=datetime(2024, 1, 1, tzinfo=UTC),
             processing_state="DURABLY_ACCEPTED",
         )
         from app.kafka.schemas import parse_location_event_message
+
         result = parse_location_event_message(raw_msg)
         assert result["event_id"] == str(event_id)
 
     def test_accepts_bytes_input(self):
         from app.kafka.schemas import build_location_event_message, parse_location_event_message
+
         raw = build_location_event_message(
             event_id=uuid.uuid4(),
             device_id=uuid.uuid4(),
             tenant_id=uuid.uuid4(),
-            latitude=0.0, longitude=0.0, speed=None, heading=None,
-            event_timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
-            ingested_at=datetime(2024, 1, 1, tzinfo=timezone.utc),
+            latitude=0.0,
+            longitude=0.0,
+            speed=None,
+            heading=None,
+            event_timestamp=datetime(2024, 1, 1, tzinfo=UTC),
+            ingested_at=datetime(2024, 1, 1, tzinfo=UTC),
             processing_state="DURABLY_ACCEPTED",
         )
         result = parse_location_event_message(raw.encode("utf-8"))
@@ -133,13 +151,17 @@ class TestParseLocationEventMessage:
 
     def test_invalid_json_raises_value_error(self):
         import pytest
+
         from app.kafka.schemas import parse_location_event_message
+
         with pytest.raises(ValueError, match="Invalid JSON"):
             parse_location_event_message("not json at all {{{")
 
     def test_missing_required_field_raises_value_error(self):
         import pytest
+
         from app.kafka.schemas import parse_location_event_message
+
         incomplete = json.dumps({"event_id": str(uuid.uuid4()), "schema_version": 1})
         with pytest.raises(ValueError, match="missing required fields"):
             parse_location_event_message(incomplete)

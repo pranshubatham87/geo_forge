@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import uuid
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, String, UniqueConstraint
@@ -16,9 +15,7 @@ if TYPE_CHECKING:
 
 class Tenant(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tablename__ = "tenants"
-    __table_args__ = (
-        UniqueConstraint("slug", name="uq_tenants_slug"),
-    )
+    __table_args__ = (UniqueConstraint("slug", name="uq_tenants_slug"),)
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(100), nullable=False, index=True)

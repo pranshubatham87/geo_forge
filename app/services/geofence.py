@@ -7,11 +7,10 @@ Security invariants:
     used by the geofence worker.
   - Raw coordinates are never written to logs.
 """
+
 from __future__ import annotations
 
-import json
 import uuid
-from typing import Any, List
 
 from geoalchemy2.shape import from_shape, to_shape
 from shapely.geometry import mapping, shape
@@ -29,6 +28,7 @@ from app.models.geofence import Geofence, GeofenceTransitionEvent
 from app.models.user import User
 
 logger = get_logger(__name__)
+
 
 def _cache_key(tenant_id: uuid.UUID) -> str:
     return f"geofences:{tenant_id}"
@@ -93,7 +93,7 @@ async def list_geofences(
     *,
     limit: int = 50,
     offset: int = 0,
-) -> List[GeofenceResponse]:
+) -> list[GeofenceResponse]:
     """List active geofences for the tenant. Always filters by tenant_id."""
     result = await db.execute(
         select(Geofence)
@@ -122,9 +122,7 @@ async def get_geofence_events(
     """
     # Verify geofence belongs to tenant
     gf_result = await db.execute(
-        select(Geofence.id)
-        .where(Geofence.id == geofence_id)
-        .where(Geofence.tenant_id == tenant_id)
+        select(Geofence.id).where(Geofence.id == geofence_id).where(Geofence.tenant_id == tenant_id)
     )
     if gf_result.scalar_one_or_none() is None:
         return None  # caller converts to 404

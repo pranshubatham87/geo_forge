@@ -12,11 +12,11 @@ Tests verify:
   - ws-notification is published only on a state change
   - process_message parse errors propagate
 """
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -161,7 +161,9 @@ class TestGeofenceWorkerCache:
         redis = _make_redis(cached_value=cached)
         worker = _make_worker(redis=redis)
 
-        with patch.object(worker, "_fetch_geofences_from_db", new=AsyncMock(return_value=[])) as mock_db_fetch:
+        with patch.object(
+            worker, "_fetch_geofences_from_db", new=AsyncMock(return_value=[])
+        ) as mock_db_fetch:
             with patch.object(worker, "_evaluate_geofence", new=AsyncMock()):
                 payload = _geofence_payload()
                 await worker.process_message(_make_msg(payload))
@@ -352,10 +354,12 @@ class TestGeofenceWorkerStateTransitions:
         prev_state.is_inside = False  # will trigger transition
 
         db = _make_db_with_contains(is_inside=True, prev_state=prev_state)
-        db.begin_nested = MagicMock(return_value=MagicMock(
-            __aenter__=AsyncMock(return_value=None),
-            __aexit__=AsyncMock(return_value=False),
-        ))
+        db.begin_nested = MagicMock(
+            return_value=MagicMock(
+                __aenter__=AsyncMock(return_value=None),
+                __aexit__=AsyncMock(return_value=False),
+            )
+        )
         sf = _make_session_factory(db)
         kp = AsyncMock()
         worker = _make_worker(session_factory=sf, kafka_producer=kp)

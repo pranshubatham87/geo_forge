@@ -5,11 +5,11 @@ POST   /v1/devices                         — register a new device (write role
 GET    /v1/devices/{device_id}/location    — latest accepted location (read_only)
 GET    /v1/devices/{device_id}/trajectory  — historical trajectory with cursor pagination (read_only)
 """
+
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,10 +77,14 @@ async def get_trajectory_endpoint(
     device_id: uuid.UUID,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-    start_time: Optional[datetime] = Query(None, description="Earliest event_timestamp (ISO 8601 with TZ)"),
-    end_time: Optional[datetime] = Query(None, description="Latest event_timestamp (ISO 8601 with TZ)"),
+    start_time: datetime | None = Query(
+        None, description="Earliest event_timestamp (ISO 8601 with TZ)"
+    ),
+    end_time: datetime | None = Query(
+        None, description="Latest event_timestamp (ISO 8601 with TZ)"
+    ),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of points to return"),
-    cursor: Optional[str] = Query(None, description="Pagination cursor from previous response"),
+    cursor: str | None = Query(None, description="Pagination cursor from previous response"),
 ) -> TrajectoryResponse:
     return await get_device_trajectory(
         device_id=device_id,

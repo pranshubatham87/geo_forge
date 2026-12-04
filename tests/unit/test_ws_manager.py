@@ -11,12 +11,11 @@ Tests verify:
   - active_connections counts all tenants
   - Concurrent connect/disconnect is safe (asyncio lock)
 """
+
 from __future__ import annotations
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
-import pytest
 from fastapi import WebSocketDisconnect
 
 
@@ -30,6 +29,7 @@ def _make_ws():
 class TestConnectionManagerConnect:
     async def test_connect_adds_websocket_to_tenant(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws = _make_ws()
         await mgr.connect(ws, "tenant-1")
@@ -38,6 +38,7 @@ class TestConnectionManagerConnect:
 
     async def test_connect_multiple_clients_same_tenant(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws1, ws2 = _make_ws(), _make_ws()
         await mgr.connect(ws1, "t1")
@@ -46,6 +47,7 @@ class TestConnectionManagerConnect:
 
     async def test_connect_different_tenants_isolated(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         await mgr.connect(_make_ws(), "t1")
         await mgr.connect(_make_ws(), "t2")
@@ -55,6 +57,7 @@ class TestConnectionManagerConnect:
 class TestConnectionManagerDisconnect:
     async def test_disconnect_removes_websocket(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws = _make_ws()
         await mgr.connect(ws, "t1")
@@ -63,6 +66,7 @@ class TestConnectionManagerDisconnect:
 
     async def test_disconnect_removes_empty_tenant_key(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws = _make_ws()
         await mgr.connect(ws, "t1")
@@ -72,6 +76,7 @@ class TestConnectionManagerDisconnect:
 
     async def test_disconnect_nonexistent_is_safe(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws = _make_ws()
         # Should not raise
@@ -81,6 +86,7 @@ class TestConnectionManagerDisconnect:
 class TestBroadcast:
     async def test_broadcast_sends_to_all_tenant_connections(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws1, ws2 = _make_ws(), _make_ws()
         await mgr.connect(ws1, "t1")
@@ -92,12 +98,14 @@ class TestBroadcast:
 
     async def test_broadcast_to_unknown_tenant_returns_zero(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         count = await mgr.broadcast_to_tenant("nobody", "msg")
         assert count == 0
 
     async def test_broadcast_returns_correct_count(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws1, ws2, ws3 = _make_ws(), _make_ws(), _make_ws()
         await mgr.connect(ws1, "t1")
@@ -108,6 +116,7 @@ class TestBroadcast:
 
     async def test_broadcast_skips_disconnected_client(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws_dead = _make_ws()
         ws_live = _make_ws()
@@ -121,6 +130,7 @@ class TestBroadcast:
 
     async def test_broadcast_skips_runtime_error_client(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws_bad = _make_ws()
         ws_bad.send_text = AsyncMock(side_effect=RuntimeError("closed"))
@@ -131,6 +141,7 @@ class TestBroadcast:
     async def test_cross_tenant_isolation(self):
         """Message broadcast to tenant A must NOT reach tenant B connections."""
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         ws_a = _make_ws()
         ws_b = _make_ws()
@@ -142,6 +153,7 @@ class TestBroadcast:
 
     async def test_active_connections_counts_all_tenants(self):
         from app.websocket.manager import ConnectionManager
+
         mgr = ConnectionManager()
         for i in range(5):
             await mgr.connect(_make_ws(), f"tenant-{i}")

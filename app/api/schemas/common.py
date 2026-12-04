@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class ErrorDetail(BaseModel):
     code: str
     message: str
-    request_id: Optional[str] = None
-    details: Optional[dict[str, Any]] = None
+    request_id: str | None = None
+    details: dict[str, Any] | None = None
 
 
 class ErrorResponse(BaseModel):
@@ -18,4 +18,4 @@ class ErrorResponse(BaseModel):
 
 class HealthStatus(BaseModel):
     status: str
-    checks: Optional[dict[str, bool]] = None
+    checks: dict[str, bool] | None = None

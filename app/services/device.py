@@ -6,12 +6,12 @@ Security invariant:
   - Never trust a device_id from the client as proof of ownership.
   - All DB queries include WHERE tenant_id = :tenant_id.
 """
+
 from __future__ import annotations
 
 import base64
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -83,22 +83,18 @@ async def get_device_location(
         .where(LatestDeviceLocation.device_id == device_id)
         .where(LatestDeviceLocation.tenant_id == tenant_id)
     )
-    loc: Optional[LatestDeviceLocation] = result.scalar_one_or_none()
+    loc: LatestDeviceLocation | None = result.scalar_one_or_none()
 
     if loc is None:
         # Could be: device doesn't exist, belongs to another tenant, or no events yet.
         # Distinguish "no location yet" from "device not found".
         device_result = await db.execute(
-            select(Device)
-            .where(Device.id == device_id)
-            .where(Device.tenant_id == tenant_id)
+            select(Device).where(Device.id == device_id).where(Device.tenant_id == tenant_id)
         )
         device = device_result.scalar_one_or_none()
         if device is None:
             raise DeviceNotFoundError(f"Device {device_id} not found.")
-        raise NotFoundError(
-            f"No location data available for device {device_id} yet."
-        )
+        raise NotFoundError(f"No location data available for device {device_id} yet.")
 
     return DeviceLocationResponse(
         device_id=loc.device_id,
@@ -115,10 +111,10 @@ async def get_device_trajectory(
     device_id: uuid.UUID,
     tenant_id: uuid.UUID,
     db: AsyncSession,
-    start_time: Optional[datetime] = None,
-    end_time: Optional[datetime] = None,
+    start_time: datetime | None = None,
+    end_time: datetime | None = None,
     limit: int = _DEFAULT_TRAJECTORY_LIMIT,
-    cursor: Optional[str] = None,
+    cursor: str | None = None,
 ) -> TrajectoryResponse:
     """
     Return historical movement for a device in reverse-chronological order.
@@ -132,9 +128,7 @@ async def get_device_trajectory(
 
     # Verify device belongs to this tenant
     device_result = await db.execute(
-        select(Device)
-        .where(Device.id == device_id)
-        .where(Device.tenant_id == tenant_id)
+        select(Device).where(Device.id == device_id).where(Device.tenant_id == tenant_id)
     )
     if device_result.scalar_one_or_none() is None:
         raise DeviceNotFoundError(f"Device {device_id} not found.")
@@ -143,9 +137,11 @@ async def get_device_trajectory(
         select(LocationEvent)
         .where(LocationEvent.device_id == device_id)
         .where(LocationEvent.tenant_id == tenant_id)
-        .where(LocationEvent.processing_state.in_(
-            ["DURABLY_ACCEPTED", "PUBLISHED", "PROCESSING", "PROCESSED", "LATE"]
-        ))
+        .where(
+            LocationEvent.processing_state.in_(
+                ["DURABLY_ACCEPTED", "PUBLISHED", "PROCESSING", "PROCESSED", "LATE"]
+            )
+        )
     )
 
     if start_time:
@@ -162,10 +158,7 @@ async def get_device_trajectory(
             cursor_id = uuid.UUID(cursor_id_str)
             query = query.where(
                 (LocationEvent.event_timestamp < cursor_ts)
-                | (
-                    (LocationEvent.event_timestamp == cursor_ts)
-                    & (LocationEvent.id < cursor_id)
-                )
+                | ((LocationEvent.event_timestamp == cursor_ts) & (LocationEvent.id < cursor_id))
             )
         except Exception:
             pass  # Invalid cursor — ignore, return from beginning
@@ -178,7 +171,7 @@ async def get_device_trajectory(
     result = await db.execute(query)
     events = list(result.scalars().all())
 
-    next_cursor: Optional[str] = None
+    next_cursor: str | None = None
     if len(events) > limit:
         events = events[:limit]
         last = events[-1]

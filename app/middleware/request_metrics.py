@@ -1,4 +1,5 @@
 """Middleware that records per-request Prometheus metrics."""
+
 from __future__ import annotations
 
 import time
@@ -23,11 +24,7 @@ class RequestMetricsMiddleware(BaseHTTPMiddleware):
         duration = time.perf_counter() - start
 
         status = str(response.status_code)
-        http_requests_total.labels(
-            method=request.method, path=path, status_code=status
-        ).inc()
-        http_request_duration_seconds.labels(
-            method=request.method, path=path
-        ).observe(duration)
+        http_requests_total.labels(method=request.method, path=path, status_code=status).inc()
+        http_request_duration_seconds.labels(method=request.method, path=path).observe(duration)
 
         return response

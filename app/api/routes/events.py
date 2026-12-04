@@ -3,6 +3,7 @@ Event ingestion endpoint.
 
 POST /v1/events/batch — submit a batch of location events (write role required)
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends

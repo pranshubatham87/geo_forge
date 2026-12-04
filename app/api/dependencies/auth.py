@@ -7,11 +7,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ForbiddenError, NotFoundError  # ForbiddenError used in require_role
+from app.core.exceptions import ForbiddenError  # ForbiddenError used in require_role
 from app.database.session import get_db
 from app.models.tenant import Tenant
 from app.models.user import User
-from app.services.auth import InvalidTokenError, TokenExpiredError, decode_access_token
+from app.services.auth import InvalidTokenError, decode_access_token
 
 _bearer = HTTPBearer(auto_error=True)
 
@@ -52,9 +52,7 @@ async def get_current_user(
 
     # Load user with explicit tenant_id predicate — prevents cross-tenant escalation
     result = await db.execute(
-        select(User)
-        .where(User.id == user_id)
-        .where(User.tenant_id == tenant_id)
+        select(User).where(User.id == user_id).where(User.tenant_id == tenant_id)
     )
     user: User | None = result.scalar_one_or_none()
 
@@ -64,9 +62,7 @@ async def get_current_user(
         raise InvalidTokenError("Authentication failed.")
 
     # Verify the tenant itself is still active
-    tenant_result = await db.execute(
-        select(Tenant).where(Tenant.id == tenant_id)
-    )
+    tenant_result = await db.execute(select(Tenant).where(Tenant.id == tenant_id))
     tenant: Tenant | None = tenant_result.scalar_one_or_none()
     if tenant is None or not tenant.is_active:
         raise InvalidTokenError("Authentication failed.")
@@ -88,13 +84,14 @@ def require_role(minimum_role: str):
     Usage:
         @router.post("/...", dependencies=[Depends(require_role("write"))])
     """
+
     async def _check(user: User = Depends(get_current_active_user)) -> User:
         user_rank = _ROLE_RANK.get(user.role, -1)
         required_rank = _ROLE_RANK.get(minimum_role, 999)
         if user_rank < required_rank:
             raise ForbiddenError(
-                f"This action requires the '{minimum_role}' role. "
-                f"Your role is '{user.role}'."
+                f"This action requires the '{minimum_role}' role. " f"Your role is '{user.role}'."
             )
         return user
+
     return _check

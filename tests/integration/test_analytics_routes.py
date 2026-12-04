@@ -3,24 +3,26 @@ Integration tests for analytics routes.
 
 Uses app.dependency_overrides to inject mock DB — no real infrastructure.
 """
+
 from __future__ import annotations
 
-import uuid
 import datetime as _dt
+import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-
 # ---------------------------------------------------------------------------
 # Module-level app fixture
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(scope="module")
 def app():
     import os
+
     os.environ.setdefault("SECRET_KEY", "a" * 64)
     os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@h:5432/db")
     os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
@@ -29,10 +31,12 @@ def app():
     os.environ.setdefault("LOG_LEVEL", "DEBUG")
 
     from app.core.config import get_settings
+
     get_settings.cache_clear()
     get_settings()
 
     from app.main import create_app
+
     return create_app()
 
 
@@ -40,8 +44,9 @@ def app():
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _now():
-    return _dt.datetime.now(_dt.timezone.utc)
+    return _dt.datetime.now(_dt.UTC)
 
 
 def _make_user(role: str = "read_only"):
@@ -56,6 +61,7 @@ def _make_user(role: str = "read_only"):
 
 def _make_access_token(user):
     from app.services.auth import create_access_token
+
     return create_access_token(
         user_id=user.id,
         tenant_id=user.tenant_id,
@@ -72,6 +78,7 @@ def _make_session():
 def _db_override(session):
     async def _gen():
         yield session
+
     return _gen
 
 
@@ -84,25 +91,24 @@ _END = "2024-01-15T23:59:59+00:00"
 # GET /v1/analytics/heatmap
 # ---------------------------------------------------------------------------
 
+
 class TestHeatmapEndpoint:
     @pytest_asyncio.fixture
     async def client(self, app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as c:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             yield c
 
     async def test_heatmap_returns_200(self, app, client):
         """Happy path: returns 200 with heatmap response."""
         from app.api.dependencies.auth import get_current_user
-        from app.database.session import get_db
         from app.api.schemas.analytics import HeatmapResponse
+        from app.database.session import get_db
 
         user = _make_user()
         expected = HeatmapResponse(
             resolution=7,
-            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.timezone.utc),
-            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.timezone.utc),
+            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.UTC),
+            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.UTC),
             cell_count=2,
             cells=[],
         )
@@ -111,9 +117,7 @@ class TestHeatmapEndpoint:
         app.dependency_overrides[get_db] = _db_override(_make_session())
 
         try:
-            with patch(
-                "app.api.routes.analytics.get_heatmap", return_value=expected
-            ):
+            with patch("app.api.routes.analytics.get_heatmap", return_value=expected):
                 response = await client.get(
                     "/v1/analytics/heatmap",
                     params={"start_time": _START, "end_time": _END, "resolution": 7},
@@ -180,25 +184,24 @@ class TestHeatmapEndpoint:
 # GET /v1/analytics/traffic
 # ---------------------------------------------------------------------------
 
+
 class TestTrafficEndpoint:
     @pytest_asyncio.fixture
     async def client(self, app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as c:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             yield c
 
     async def test_traffic_returns_200(self, app, client):
         """Happy path: returns 200 with traffic response."""
         from app.api.dependencies.auth import get_current_user
-        from app.database.session import get_db
         from app.api.schemas.analytics import BoundingBox, TrafficResponse
+        from app.database.session import get_db
 
         user = _make_user()
         bbox = BoundingBox(min_lat=37.0, max_lat=38.0, min_lon=-123.0, max_lon=-122.0)
         expected = TrafficResponse(
-            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.timezone.utc),
-            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.timezone.utc),
+            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.UTC),
+            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.UTC),
             bounding_box=bbox,
             total_events=42,
             unique_devices=5,
@@ -212,9 +215,7 @@ class TestTrafficEndpoint:
         app.dependency_overrides[get_db] = _db_override(_make_session())
 
         try:
-            with patch(
-                "app.api.routes.analytics.get_traffic", return_value=expected
-            ):
+            with patch("app.api.routes.analytics.get_traffic", return_value=expected):
                 response = await client.get(
                     "/v1/analytics/traffic",
                     params={
@@ -282,24 +283,23 @@ class TestTrafficEndpoint:
 # GET /v1/analytics/processing-lag
 # ---------------------------------------------------------------------------
 
+
 class TestProcessingLagEndpoint:
     @pytest_asyncio.fixture
     async def client(self, app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as c:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
             yield c
 
     async def test_lag_returns_200(self, app, client):
         """Happy path: returns 200 with lag response."""
         from app.api.dependencies.auth import get_current_user
-        from app.database.session import get_db
         from app.api.schemas.analytics import ProcessingLagResponse
+        from app.database.session import get_db
 
         user = _make_user()
         expected = ProcessingLagResponse(
-            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.timezone.utc),
-            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.timezone.utc),
+            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.UTC),
+            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.UTC),
             event_count=1000,
             p50_seconds=0.42,
             p95_seconds=1.1,
@@ -312,9 +312,7 @@ class TestProcessingLagEndpoint:
         app.dependency_overrides[get_db] = _db_override(_make_session())
 
         try:
-            with patch(
-                "app.api.routes.analytics.get_processing_lag", return_value=expected
-            ):
+            with patch("app.api.routes.analytics.get_processing_lag", return_value=expected):
                 response = await client.get(
                     "/v1/analytics/processing-lag",
                     params={"start_time": _START, "end_time": _END},
@@ -361,13 +359,13 @@ class TestProcessingLagEndpoint:
     async def test_lag_no_data_returns_200_with_zero_count(self, app, client):
         """When no processed events exist in the interval, event_count = 0 and percentiles are null."""
         from app.api.dependencies.auth import get_current_user
-        from app.database.session import get_db
         from app.api.schemas.analytics import ProcessingLagResponse
+        from app.database.session import get_db
 
         user = _make_user()
         empty_resp = ProcessingLagResponse(
-            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.timezone.utc),
-            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.timezone.utc),
+            start_time=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.UTC),
+            end_time=_dt.datetime(2024, 1, 15, 23, 59, 59, tzinfo=_dt.UTC),
             event_count=0,
             p50_seconds=None,
             p95_seconds=None,
@@ -380,9 +378,7 @@ class TestProcessingLagEndpoint:
         app.dependency_overrides[get_db] = _db_override(_make_session())
 
         try:
-            with patch(
-                "app.api.routes.analytics.get_processing_lag", return_value=empty_resp
-            ):
+            with patch("app.api.routes.analytics.get_processing_lag", return_value=empty_resp):
                 response = await client.get(
                     "/v1/analytics/processing-lag",
                     params={"start_time": _START, "end_time": _END},

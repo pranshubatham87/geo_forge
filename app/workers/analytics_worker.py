@@ -20,11 +20,11 @@ never from request context. All DB queries include WHERE tenant_id = :tenant_id.
 
 Privacy: latitude/longitude values are never written to application logs.
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 import h3
 from sqlalchemy import text
@@ -71,9 +71,9 @@ class AnalyticsWorker(BaseKafkaWorker):
         tenant_id = uuid.UUID(data["tenant_id"])
         latitude: float = data["latitude"]
         longitude: float = data["longitude"]
-        speed: Optional[float] = data.get("speed")
+        speed: float | None = data.get("speed")
         event_ts = datetime.fromisoformat(data["event_timestamp"])
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
 
         # Advance watermark (in-memory, lost on restart — re-established by next events)
         tid_str = str(tenant_id)
@@ -110,8 +110,11 @@ class AnalyticsWorker(BaseKafkaWorker):
                 # Track late event in processing_windows
                 if is_late:
                     await self._record_late_event(
-                        db, tenant_id=tenant_id,
-                        window_start=window_start, window_end=window_end, now=now
+                        db,
+                        tenant_id=tenant_id,
+                        window_start=window_start,
+                        window_end=window_end,
+                        now=now,
                     )
 
         logger.info(
@@ -131,7 +134,7 @@ class AnalyticsWorker(BaseKafkaWorker):
         resolution: int,
         window_start: datetime,
         window_end: datetime,
-        speed: Optional[float],
+        speed: float | None,
         now: datetime,
         is_late: bool,
     ) -> None:

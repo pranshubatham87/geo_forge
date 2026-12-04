@@ -10,23 +10,25 @@ handshake in the same way a browser does, so we test:
 For tests that require full WS lifecycle (connect/receive/disconnect), we
 drive the endpoint coroutine directly with mock WebSocket objects.
 """
+
 from __future__ import annotations
 
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch, call
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
 from fastapi import WebSocketDisconnect
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(scope="module")
 def app():
     import os
+
     os.environ.setdefault("SECRET_KEY", "a" * 64)
     os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@h:5432/db")
     os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
@@ -34,15 +36,18 @@ def app():
     os.environ.setdefault("ENVIRONMENT", "testing")
     os.environ.setdefault("LOG_LEVEL", "DEBUG")
     from app.core.config import get_settings
+
     get_settings.cache_clear()
     get_settings()
     from app.main import create_app
+
     return create_app()
 
 
 @pytest_asyncio.fixture
 async def client(app):
     from httpx import ASGITransport, AsyncClient
+
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
 
@@ -71,6 +76,7 @@ def _make_mock_ws(disconnect_on_receive=False):
 # ---------------------------------------------------------------------------
 # Auth validation tests (unit-driving the endpoint directly)
 # ---------------------------------------------------------------------------
+
 
 class TestWSAuth:
     async def test_valid_token_accepted(self):
@@ -112,7 +118,9 @@ class TestWSAuth:
         ws.close = AsyncMock()
         manager = ConnectionManager()
 
-        with patch("app.api.routes.ws.decode_access_token", side_effect=TokenExpiredError("expired")):
+        with patch(
+            "app.api.routes.ws.decode_access_token", side_effect=TokenExpiredError("expired")
+        ):
             await websocket_endpoint(ws, token="expired.token", manager=manager)
 
         ws.close.assert_awaited_once_with(code=4001)
@@ -174,6 +182,7 @@ class TestWSAuth:
 # HTTP-level tests (missing token → 422)
 # ---------------------------------------------------------------------------
 
+
 class TestWSHTTP:
     def test_ws_endpoint_requires_token_query_param(self):
         """
@@ -182,7 +191,7 @@ class TestWSHTTP:
         in a real WS upgrade attempt is rejected before the handler body runs.
         """
         import inspect
-        from fastapi import Query
+
         from app.api.routes.ws import websocket_endpoint
 
         sig = inspect.signature(websocket_endpoint)
@@ -190,5 +199,6 @@ class TestWSHTTP:
         assert token_param is not None, "websocket_endpoint must have a 'token' parameter"
         # The default should be a FastAPI Query instance (not empty / no default)
         # Verify it's not just a bare string without Query()
-        assert token_param.default is not inspect.Parameter.empty, \
-            "token must have a Query(...) default to enforce it as a required query param"
+        assert (
+            token_param.default is not inspect.Parameter.empty
+        ), "token must have a Query(...) default to enforce it as a required query param"

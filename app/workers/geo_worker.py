@@ -17,10 +17,11 @@ already PROCESSED) and the upsert timestamp guard prevents regression. The Kafka
 re-publish may produce a duplicate on the downstream topics, but those consumers
 are themselves idempotent via unique-constraint checks.
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -69,7 +70,7 @@ class GeoWorker(BaseKafkaWorker):
         heading = data.get("heading")
         event_timestamp = datetime.fromisoformat(data["event_timestamp"])
         processing_state: str = data["processing_state"]
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
 
         async with self._session_factory() as db:
             async with db.begin():
@@ -235,9 +236,7 @@ class GeoWorker(BaseKafkaWorker):
             processing_state=processing_state,
         ).encode("utf-8")
 
-        await self._kafka_producer.send_and_wait(
-            TOPIC_GEOFENCE_EVENTS, value=geofence_msg, key=key
-        )
+        await self._kafka_producer.send_and_wait(TOPIC_GEOFENCE_EVENTS, value=geofence_msg, key=key)
         await self._kafka_producer.send_and_wait(
             TOPIC_ANALYTICS_EVENTS, value=analytics_msg, key=key
         )

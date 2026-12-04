@@ -15,12 +15,12 @@ Design:
 Privacy: latitude/longitude values are never written to application logs.
 Security: tenant_id is taken from the replay_jobs row, never from external input.
 """
+
 from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 import h3
 from sqlalchemy import text
@@ -112,7 +112,7 @@ class ReplayWorker:
         source_start: datetime,
         source_end: datetime,
         stream_id: str,
-        resume_after_event_id: Optional[uuid.UUID],
+        resume_after_event_id: uuid.UUID | None,
     ) -> None:
         """
         Execute a replay job end-to-end.
@@ -122,7 +122,7 @@ class ReplayWorker:
         3. Process in batches, checkpointing every CHECKPOINT_EVERY events.
         4. Mark COMPLETED on success, FAILED on error.
         """
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         logger.info(
             "replay_job_starting",
             job_id=str(job_id),
@@ -166,9 +166,7 @@ class ReplayWorker:
                     total_events = count_result.scalar_one()
 
                     await db.execute(
-                        text(
-                            "UPDATE replay_jobs SET events_total = :total WHERE id = :job_id"
-                        ),
+                        text("UPDATE replay_jobs SET events_total = :total WHERE id = :job_id"),
                         {"total": total_events, "job_id": job_id},
                     )
 
@@ -276,7 +274,7 @@ class ReplayWorker:
                                     ),
                                     {
                                         "processed": processed,
-                                        "now": datetime.now(tz=timezone.utc),
+                                        "now": datetime.now(tz=UTC),
                                         "last_event_id": last_event_id,
                                         "job_id": job_id,
                                     },
@@ -304,7 +302,7 @@ class ReplayWorker:
                         ),
                         {
                             "processed": processed,
-                            "now": datetime.now(tz=timezone.utc),
+                            "now": datetime.now(tz=UTC),
                             "job_id": job_id,
                         },
                     )
@@ -347,7 +345,7 @@ class ReplayWorker:
         tenant_id: uuid.UUID,
         lat: float,
         lon: float,
-        speed: Optional[float],
+        speed: float | None,
         event_ts: datetime,
     ) -> None:
         """
@@ -357,7 +355,6 @@ class ReplayWorker:
         """
         window_start = _floor_to_hour(event_ts)
         window_end = window_start + timedelta(hours=1)
-        now = datetime.now(tz=timezone.utc)
 
         for resolution in _H3_RESOLUTIONS:
             h3_cell = h3.latlng_to_cell(lat, lon, resolution)
@@ -391,9 +388,7 @@ class ReplayWorker:
     async def _detect_stuck_jobs(self) -> None:
         """Mark RUNNING jobs that haven't checkpointed within STUCK_JOB_TIMEOUT_SECONDS."""
         settings = get_settings()
-        cutoff = datetime.now(tz=timezone.utc) - timedelta(
-            seconds=settings.STUCK_JOB_TIMEOUT_SECONDS
-        )
+        cutoff = datetime.now(tz=UTC) - timedelta(seconds=settings.STUCK_JOB_TIMEOUT_SECONDS)
         async with self._session_factory() as db:
             async with db.begin():
                 await db.execute(

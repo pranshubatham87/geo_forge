@@ -5,6 +5,7 @@ Adds HTTP security headers to every response. These headers instruct browsers
 to enforce security policies that mitigate common web vulnerabilities (XSS,
 clickjacking, MIME sniffing, protocol downgrade attacks).
 """
+
 from __future__ import annotations
 
 from fastapi import Request
@@ -59,7 +60,9 @@ class TrustedHostMiddleware:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
     """
 
-    def __init__(self, app, allowed_hosts: list[str] | None = None, environment: str = "development"):
+    def __init__(
+        self, app, allowed_hosts: list[str] | None = None, environment: str = "development"
+    ):
         self.app = app
         self.allowed_hosts = set(allowed_hosts or [])
         self.active = environment == "production"
@@ -70,6 +73,7 @@ class TrustedHostMiddleware:
             host = headers.get(b"host", b"").decode("latin-1").split(":")[0]
             if self.allowed_hosts and host not in self.allowed_hosts:
                 from starlette.responses import PlainTextResponse
+
                 response = PlainTextResponse("Invalid host header", status_code=400)
                 await response(scope, receive, send)
                 return

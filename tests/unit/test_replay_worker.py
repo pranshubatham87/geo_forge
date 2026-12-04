@@ -13,19 +13,18 @@ Tests verify:
   - stop() cancels the asyncio task
   - No pending jobs → no DB writes
 """
+
 from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
-
-import pytest
-
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_db():
     db = AsyncMock()
@@ -48,6 +47,7 @@ def _make_session_factory(db):
 
 def _make_worker(session_factory=None):
     from app.workers.replay_worker import ReplayWorker
+
     sf = session_factory or MagicMock()
     return ReplayWorker(session_factory=sf)
 
@@ -58,13 +58,14 @@ def _make_event_row(lat=37.7, lon=-122.4, speed=10.0):
     row.latitude = lat
     row.longitude = lon
     row.speed = speed
-    row.event_timestamp = datetime(2024, 1, 15, 12, 30, tzinfo=timezone.utc)
+    row.event_timestamp = datetime(2024, 1, 15, 12, 30, tzinfo=UTC)
     return row
 
 
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
 
 class TestReplayWorkerHappyPath:
     async def test_run_job_marks_running_then_completed(self):
@@ -124,15 +125,13 @@ class TestReplayWorkerHappyPath:
         await worker._run_job(
             job_id=uuid.uuid4(),
             tenant_id=uuid.uuid4(),
-            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=timezone.utc),
-            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=timezone.utc),
+            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=UTC),
+            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=UTC),
             stream_id="default",
             resume_after_event_id=None,
         )
 
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "RUNNING" in all_sql
         assert "COMPLETED" in all_sql
 
@@ -172,15 +171,13 @@ class TestReplayWorkerHappyPath:
         await worker._run_job(
             job_id=uuid.uuid4(),
             tenant_id=uuid.uuid4(),
-            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=timezone.utc),
-            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=timezone.utc),
+            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=UTC),
+            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=UTC),
             stream_id="default",
             resume_after_event_id=None,
         )
 
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "FAILED" in all_sql
 
 
@@ -221,15 +218,13 @@ class TestReplayWorkerCheckpoint:
         await worker._run_job(
             job_id=uuid.uuid4(),
             tenant_id=uuid.uuid4(),
-            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=timezone.utc),
-            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=timezone.utc),
+            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=UTC),
+            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=UTC),
             stream_id="default",
             resume_after_event_id=None,
         )
 
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "last_checkpoint_at" in all_sql
 
     async def test_run_job_resumes_from_checkpoint(self):
@@ -254,9 +249,7 @@ class TestReplayWorkerCheckpoint:
                 return mock
             if call_idx[0] == 4:  # SELECT ckpt_ts
                 mock.fetchone = MagicMock(
-                    return_value=MagicMock(
-                        ckpt_ts=datetime(2024, 1, 15, 10, 0, tzinfo=timezone.utc)
-                    )
+                    return_value=MagicMock(ckpt_ts=datetime(2024, 1, 15, 10, 0, tzinfo=UTC))
                 )
                 return mock
             mock.fetchall = MagicMock(return_value=[])  # empty batch → done
@@ -267,16 +260,14 @@ class TestReplayWorkerCheckpoint:
         await worker._run_job(
             job_id=uuid.uuid4(),
             tenant_id=uuid.uuid4(),
-            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=timezone.utc),
-            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=timezone.utc),
+            source_start=datetime(2024, 1, 15, 0, 0, tzinfo=UTC),
+            source_end=datetime(2024, 1, 15, 23, 59, tzinfo=UTC),
             stream_id="default",
             resume_after_event_id=last_event_id,
         )
 
         # The 5th call should be the cursor-based SELECT
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "ckpt_ts" in all_sql or "last_event_id" in all_sql
 
 
@@ -294,12 +285,10 @@ class TestReplayWorkerAggregation:
             lat=37.7749,
             lon=-122.4194,
             speed=10.0,
-            event_ts=datetime(2024, 1, 15, 12, 30, tzinfo=timezone.utc),
+            event_ts=datetime(2024, 1, 15, 12, 30, tzinfo=UTC),
         )
 
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "replay_spatial_aggregations" in all_sql
 
     async def test_process_event_never_writes_to_live_spatial_aggregations(self):
@@ -318,7 +307,7 @@ class TestReplayWorkerAggregation:
             lat=37.7749,
             lon=-122.4194,
             speed=10.0,
-            event_ts=datetime(2024, 1, 15, 12, 30, tzinfo=timezone.utc),
+            event_ts=datetime(2024, 1, 15, 12, 30, tzinfo=UTC),
         )
 
         for call in db.execute.await_args_list:
@@ -326,9 +315,9 @@ class TestReplayWorkerAggregation:
                 sql = str(call.args[0])
                 # Must not reference the live table (only the replay-prefixed one)
                 stripped = sql.replace("replay_spatial_aggregations", "")
-                assert "spatial_aggregations" not in stripped, (
-                    f"SQL references live spatial_aggregations: {sql!r}"
-                )
+                assert (
+                    "spatial_aggregations" not in stripped
+                ), f"SQL references live spatial_aggregations: {sql!r}"
 
     async def test_process_event_uses_both_h3_resolutions(self):
         """_process_event must call db.execute twice — once per H3 resolution (7 and 9)."""
@@ -343,7 +332,7 @@ class TestReplayWorkerAggregation:
             lat=37.7749,
             lon=-122.4194,
             speed=10.0,
-            event_ts=datetime(2024, 1, 15, 12, 30, tzinfo=timezone.utc),
+            event_ts=datetime(2024, 1, 15, 12, 30, tzinfo=UTC),
         )
 
         assert db.execute.await_count == 2
@@ -364,9 +353,7 @@ class TestReplayWorkerStuckJob:
         with patch("app.workers.replay_worker.get_settings", return_value=fake_settings):
             await worker._detect_stuck_jobs()
 
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "INTERRUPTED" in all_sql
         assert "RUNNING" in all_sql
 

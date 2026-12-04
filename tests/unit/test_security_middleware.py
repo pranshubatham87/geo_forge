@@ -1,7 +1,7 @@
 """Unit tests for SecurityHeadersMiddleware and TrustedHostMiddleware."""
+
 from __future__ import annotations
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -37,6 +37,7 @@ def _make_app_with_trusted_host(
 
 
 # ── SecurityHeadersMiddleware ─────────────────────────────────────────────────
+
 
 class TestSecurityHeadersMiddleware:
     def setup_method(self):
@@ -106,6 +107,7 @@ class TestSecurityHeadersMiddleware:
 
 
 # ── TrustedHostMiddleware ─────────────────────────────────────────────────────
+
 
 class TestTrustedHostMiddleware:
     def test_allows_matching_host_in_production(self):

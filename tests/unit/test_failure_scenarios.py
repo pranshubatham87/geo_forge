@@ -8,17 +8,18 @@ Each test drives the smallest testable unit (process_message, _handle_message,
 or a service function) rather than the full _run_loop, to stay fast and avoid
 complex async-iterator mocking.
 """
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock, patch
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _make_msg(payload: dict) -> MagicMock:
     msg = MagicMock()
@@ -71,6 +72,7 @@ def _make_session_factory(db):
 
 def _make_geo_worker(db=None, kafka_producer=None):
     from app.workers.geo_worker import GeoWorker
+
     _db = db or _make_db_ctx()
     sf = _make_session_factory(_db)
     kp = kafka_producer or AsyncMock()
@@ -82,6 +84,7 @@ def _make_geo_worker(db=None, kafka_producer=None):
 
 
 # ── GeoWorker failure scenarios ───────────────────────────────────────────────
+
 
 class TestGeoWorkerFailures:
     async def test_malformed_json_raises_before_db(self):
@@ -127,9 +130,7 @@ class TestGeoWorkerFailures:
         """OperationalError from db.execute propagates out of process_message."""
         from sqlalchemy.exc import OperationalError
 
-        db = _make_db_ctx(
-            execute_side_effect=OperationalError("conn lost", None, None)
-        )
+        db = _make_db_ctx(execute_side_effect=OperationalError("conn lost", None, None))
         worker = _make_geo_worker(db=db)
 
         msg = _make_msg(_location_payload())
@@ -138,6 +139,7 @@ class TestGeoWorkerFailures:
 
 
 # ── GeofenceWorker failure scenarios ─────────────────────────────────────────
+
 
 class TestGeofenceWorkerFailures:
     async def test_no_geofences_no_kafka_publish(self):
@@ -206,6 +208,7 @@ class TestGeofenceWorkerFailures:
 
 # ── AnalyticsWorker failure scenarios ────────────────────────────────────────
 
+
 class TestAnalyticsWorkerFailures:
     async def test_malformed_message_raises_before_db(self):
         """Malformed analytics message raises ValueError before DB interaction."""
@@ -228,6 +231,7 @@ class TestAnalyticsWorkerFailures:
 
 
 # ── WSNotificationConsumer failure scenarios ──────────────────────────────────
+
 
 class TestWSConsumerFailures:
     async def test_malformed_kafka_message_is_skipped(self):
@@ -284,6 +288,7 @@ class TestWSConsumerFailures:
 
 # ── Redis failure scenarios ───────────────────────────────────────────────────
 
+
 @pytest.fixture(autouse=False)
 def _env(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "a" * 64)
@@ -291,6 +296,7 @@ def _env(monkeypatch):
     monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
     monkeypatch.setenv("REDIS_URL", "redis://:p@localhost:6379/0")
     from app.core.config import get_settings
+
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -300,6 +306,7 @@ class TestRedisFailures:
     async def test_redis_connection_error_does_not_raise(self, _env):
         """check_and_increment_rate_limit silently passes (fail open) on RedisError."""
         from redis.exceptions import ConnectionError as RedisConnectionError
+
         from app.services.rate_limiter import check_and_increment_rate_limit
 
         redis = AsyncMock()
@@ -315,6 +322,7 @@ class TestRedisFailures:
     async def test_redis_timeout_does_not_raise(self, _env):
         """Any RedisError subclass causes fail-open behavior."""
         from redis.exceptions import TimeoutError as RedisTimeoutError
+
         from app.services.rate_limiter import check_and_increment_rate_limit
 
         redis = AsyncMock()
@@ -328,6 +336,7 @@ class TestRedisFailures:
 
 
 # ── ReplayWorker failure scenarios ────────────────────────────────────────────
+
 
 class TestReplayWorkerFailures:
     async def test_no_pending_jobs_returns_immediately(self):
@@ -369,7 +378,7 @@ class TestReplayWorkerFailures:
         sf = _make_session_factory(db)
         worker = ReplayWorker(session_factory=sf)
 
-        now = datetime.now(tz=timezone.utc)
+        now = datetime.now(tz=UTC)
         # Must not raise — exception is caught inside _run_job
         await worker._run_job(
             job_id=uuid.uuid4(),

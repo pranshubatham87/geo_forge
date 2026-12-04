@@ -1,8 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
-
-import redis.asyncio as aioredis
 from redis.asyncio import Redis
 from redis.asyncio.connection import ConnectionPool
 from redis.exceptions import RedisError
@@ -12,7 +9,7 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 # Module-level singleton — initialised in lifespan.
-_redis: Optional[Redis] = None
+_redis: Redis | None = None
 
 
 def init_redis(

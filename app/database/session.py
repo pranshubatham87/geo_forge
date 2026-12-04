@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
-from typing import Optional
 
-from sqlalchemy import event, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -17,8 +15,8 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 # Module-level singletons — initialised in app lifespan, never at import time.
-_engine: Optional[AsyncEngine] = None
-_session_factory: Optional[async_sessionmaker[AsyncSession]] = None
+_engine: AsyncEngine | None = None
+_session_factory: async_sessionmaker[AsyncSession] | None = None
 
 
 def init_engine(
@@ -120,7 +118,7 @@ async def check_database_health() -> bool:
         return False
 
 
-def get_engine() -> Optional[AsyncEngine]:
+def get_engine() -> AsyncEngine | None:
     return _engine
 
 

@@ -1,10 +1,11 @@
 """Simple in-memory circuit breaker for protecting external calls."""
+
 from __future__ import annotations
 
-import asyncio
 import time
+from collections.abc import Awaitable
 from enum import Enum
-from typing import Awaitable, Callable, TypeVar
+from typing import TypeVar
 
 T = TypeVar("T")
 

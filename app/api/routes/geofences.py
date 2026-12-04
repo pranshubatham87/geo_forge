@@ -5,10 +5,10 @@ POST /v1/geofences                   — create a geofence (write role)
 GET  /v1/geofences                   — list active geofences (read_only)
 GET  /v1/geofences/{geofence_id}/events — paginated transition events (read_only)
 """
+
 from __future__ import annotations
 
 import uuid
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,7 +44,7 @@ async def create_geofence_endpoint(
 
 @router.get(
     "",
-    response_model=List[GeofenceResponse],
+    response_model=list[GeofenceResponse],
     dependencies=[Depends(require_role("read_only"))],
 )
 async def list_geofences_endpoint(
@@ -52,10 +52,8 @@ async def list_geofences_endpoint(
     db: AsyncSession = Depends(get_db),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-) -> List[GeofenceResponse]:
-    return await list_geofences(
-        tenant_id=current_user.tenant_id, db=db, limit=limit, offset=offset
-    )
+) -> list[GeofenceResponse]:
+    return await list_geofences(tenant_id=current_user.tenant_id, db=db, limit=limit, offset=offset)
 
 
 @router.get(

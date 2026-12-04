@@ -16,11 +16,12 @@ Responsibilities per message:
 Security invariant: tenant_id is taken from the Kafka message, never from request
 context. All DB queries include WHERE tenant_id = :tenant_id.
 """
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import text
@@ -100,17 +101,13 @@ class GeofenceWorker(BaseKafkaWorker):
         geofences = await self._fetch_geofences_from_db(tenant_id)
 
         try:
-            await self._redis.set(
-                cache_key, json.dumps(geofences), ex=_GEOFENCE_CACHE_TTL
-            )
+            await self._redis.set(cache_key, json.dumps(geofences), ex=_GEOFENCE_CACHE_TTL)
         except Exception as exc:
             logger.warning("geofence_cache_write_failed", error=str(exc))
 
         return geofences
 
-    async def _fetch_geofences_from_db(
-        self, tenant_id: uuid.UUID
-    ) -> list[dict[str, Any]]:
+    async def _fetch_geofences_from_db(self, tenant_id: uuid.UUID) -> list[dict[str, Any]]:
         """Fetch all active geofences for a tenant. Always includes WHERE tenant_id check."""
         async with self._session_factory() as db:
             result = await db.execute(
@@ -194,7 +191,7 @@ class GeofenceWorker(BaseKafkaWorker):
                 )
                 state_row = state_result.fetchone()
 
-                now = datetime.now(tz=timezone.utc)
+                now = datetime.now(tz=UTC)
 
                 if state_row is None:
                     # First visit — insert initial state, record as transition
@@ -357,6 +354,4 @@ class GeofenceWorker(BaseKafkaWorker):
             triggering_event_id=triggering_event_id,
         ).encode("utf-8")
         key = str(tenant_id).encode("utf-8")
-        await self._kafka_producer.send_and_wait(
-            TOPIC_WS_NOTIFICATIONS, value=msg, key=key
-        )
+        await self._kafka_producer.send_and_wait(TOPIC_WS_NOTIFICATIONS, value=msg, key=key)

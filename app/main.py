@@ -1,18 +1,20 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 import structlog
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 
 from app.api.routes import auth, health, users
 from app.api.routes.analytics import router as analytics_router
 from app.api.routes.devices import router as devices_router
 from app.api.routes.events import router as events_router
 from app.api.routes.geofences import router as geofences_router
+from app.api.routes.metrics import router as metrics_router
+from app.api.routes.replay import router as replay_router
+from app.api.routes.ws import router as ws_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
@@ -23,14 +25,11 @@ from app.kafka.producer import (
     get_producer_instance,
     init_kafka_producer,
 )
-from app.api.routes.metrics import router as metrics_router
-from app.api.routes.replay import router as replay_router
-from app.api.routes.ws import router as ws_router
-from app.websocket.manager import init_ws_manager
-from app.websocket.consumer import WSNotificationConsumer
 from app.middleware.request_metrics import RequestMetricsMiddleware
 from app.middleware.security import SecurityHeadersMiddleware, TrustedHostMiddleware
 from app.middleware.tracing import configure_tracing, instrument_fastapi
+from app.websocket.consumer import WSNotificationConsumer
+from app.websocket.manager import init_ws_manager
 from app.workers.analytics_worker import AnalyticsWorker
 from app.workers.geo_worker import GeoWorker
 from app.workers.geofence_worker import GeofenceWorker

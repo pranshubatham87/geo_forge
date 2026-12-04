@@ -11,19 +11,20 @@ Tests verify:
   - _upsert SQL contains expected keywords (H3 cell, event_count, avg_speed, ON CONFLICT)
   - process_message uses correct H3 resolution levels (7 and 9)
 """
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock, MagicMock, patch, call
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 
 # ---------------------------------------------------------------------------
 # Test helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_msg(payload: dict) -> MagicMock:
     msg = MagicMock()
@@ -81,28 +82,33 @@ def _make_worker(session_factory=None):
 # Window floor helper
 # ---------------------------------------------------------------------------
 
+
 class TestFloorToHour:
     def test_already_on_hour(self):
         from app.workers.analytics_worker import _floor_to_hour
-        dt = datetime(2024, 1, 15, 14, 0, 0, tzinfo=timezone.utc)
+
+        dt = datetime(2024, 1, 15, 14, 0, 0, tzinfo=UTC)
         assert _floor_to_hour(dt) == dt
 
     def test_mid_hour(self):
         from app.workers.analytics_worker import _floor_to_hour
-        dt = datetime(2024, 1, 15, 14, 30, 45, 123456, tzinfo=timezone.utc)
-        expected = datetime(2024, 1, 15, 14, 0, 0, 0, tzinfo=timezone.utc)
+
+        dt = datetime(2024, 1, 15, 14, 30, 45, 123456, tzinfo=UTC)
+        expected = datetime(2024, 1, 15, 14, 0, 0, 0, tzinfo=UTC)
         assert _floor_to_hour(dt) == expected
 
     def test_last_second_of_hour(self):
         from app.workers.analytics_worker import _floor_to_hour
-        dt = datetime(2024, 1, 15, 14, 59, 59, tzinfo=timezone.utc)
-        expected = datetime(2024, 1, 15, 14, 0, 0, tzinfo=timezone.utc)
+
+        dt = datetime(2024, 1, 15, 14, 59, 59, tzinfo=UTC)
+        expected = datetime(2024, 1, 15, 14, 0, 0, tzinfo=UTC)
         assert _floor_to_hour(dt) == expected
 
 
 # ---------------------------------------------------------------------------
 # Happy path
 # ---------------------------------------------------------------------------
+
 
 class TestAnalyticsWorkerHappyPath:
     async def test_process_message_calls_upsert_for_each_resolution(self):
@@ -149,9 +155,7 @@ class TestAnalyticsWorkerHappyPath:
 
         with patch.object(worker, "_upsert_spatial_aggregation", new=AsyncMock()):
             with patch.object(worker, "_advance_watermark_windows", new=AsyncMock()):
-                with patch.object(
-                    worker, "_record_late_event", new=AsyncMock()
-                ) as mock_late:
+                with patch.object(worker, "_record_late_event", new=AsyncMock()) as mock_late:
                     await worker.process_message(_make_msg(_analytics_payload()))
 
         mock_late.assert_not_awaited()
@@ -172,7 +176,7 @@ class TestAnalyticsWorkerHappyPath:
                 await worker.process_message(_make_msg(t2_payload))
 
         tenant_id = t1_payload["tenant_id"]
-        expected_min = datetime(2024, 1, 15, 11, 0, 0, tzinfo=timezone.utc)
+        expected_min = datetime(2024, 1, 15, 11, 0, 0, tzinfo=UTC)
         assert worker._watermarks[tenant_id] >= expected_min
 
     async def test_late_event_triggers_record_late(self):
@@ -189,16 +193,14 @@ class TestAnalyticsWorkerHappyPath:
         tid = base_payload["tenant_id"]
 
         # Inject watermark directly (simulates prior messages having advanced it)
-        worker._watermarks[tid] = datetime(2024, 1, 15, 14, 0, 0, tzinfo=timezone.utc)
+        worker._watermarks[tid] = datetime(2024, 1, 15, 14, 0, 0, tzinfo=UTC)
 
         # Now send an event from 2 hours earlier (clearly late)
         late_payload = {**base_payload, "event_timestamp": "2024-01-15T11:00:00+00:00"}
 
         with patch.object(worker, "_upsert_spatial_aggregation", new=AsyncMock()):
             with patch.object(worker, "_advance_watermark_windows", new=AsyncMock()):
-                with patch.object(
-                    worker, "_record_late_event", new=AsyncMock()
-                ) as mock_late:
+                with patch.object(worker, "_record_late_event", new=AsyncMock()) as mock_late:
                     await worker.process_message(_make_msg(late_payload))
 
         mock_late.assert_awaited_once()
@@ -207,6 +209,7 @@ class TestAnalyticsWorkerHappyPath:
 # ---------------------------------------------------------------------------
 # SQL content tests
 # ---------------------------------------------------------------------------
+
 
 class TestAnalyticsWorkerSQL:
     async def test_upsert_sql_contains_on_conflict(self):
@@ -220,10 +223,7 @@ class TestAnalyticsWorkerSQL:
                 await worker.process_message(_make_msg(_analytics_payload()))
 
         # Collect all SQL executed
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list
-            if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "ON CONFLICT" in all_sql
 
     async def test_upsert_sql_contains_avg_speed_formula(self):
@@ -236,10 +236,7 @@ class TestAnalyticsWorkerSQL:
             with patch.object(worker, "_record_late_event", new=AsyncMock()):
                 await worker.process_message(_make_msg(_analytics_payload()))
 
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list
-            if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "avg_speed" in all_sql
         assert "event_count" in all_sql
 
@@ -254,16 +251,14 @@ class TestAnalyticsWorkerSQL:
                 await worker.process_message(_make_msg(_analytics_payload()))
 
         # This call goes directly to db.execute since we only patched _upsert
-        all_sql = " ".join(
-            str(c.args[0]) for c in db.execute.await_args_list
-            if c.args
-        )
+        all_sql = " ".join(str(c.args[0]) for c in db.execute.await_args_list if c.args)
         assert "CANDIDATE" in all_sql
 
 
 # ---------------------------------------------------------------------------
 # Parse / schema errors
 # ---------------------------------------------------------------------------
+
 
 class TestAnalyticsWorkerErrors:
     async def test_bad_json_raises_value_error(self):

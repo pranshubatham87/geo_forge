@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 from functools import lru_cache
-from typing import Optional
 
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,7 +20,7 @@ class Settings(BaseSettings):
     # Required secrets — NO defaults. Startup fails immediately if unset.
     # -------------------------------------------------------------------------
     SECRET_KEY: SecretStr
-    DATABASE_URL: str          # Must be postgresql+asyncpg://...
+    DATABASE_URL: str  # Must be postgresql+asyncpg://...
     KAFKA_BOOTSTRAP_SERVERS: str
     REDIS_URL: str
 
@@ -58,7 +57,7 @@ class Settings(BaseSettings):
     DATABASE_POOL_SIZE: int = 20
     DATABASE_POOL_MAX_OVERFLOW: int = 10
     DATABASE_POOL_TIMEOUT: float = 5.0
-    DATABASE_POOL_RECYCLE: int = 1800   # recycle connections every 30 min
+    DATABASE_POOL_RECYCLE: int = 1800  # recycle connections every 30 min
     DATABASE_STATEMENT_TIMEOUT_MS: int = 30000  # 30 s max query time
 
     # -------------------------------------------------------------------------
@@ -71,7 +70,7 @@ class Settings(BaseSettings):
     # -------------------------------------------------------------------------
     # Observability
     # -------------------------------------------------------------------------
-    OTEL_EXPORTER_OTLP_ENDPOINT: Optional[str] = None
+    OTEL_EXPORTER_OTLP_ENDPOINT: str | None = None
     OTEL_SERVICE_VERSION: str = "0.1.0"
     PROMETHEUS_PORT: int = 9090
 
@@ -101,7 +100,7 @@ class Settings(BaseSettings):
         if len(v.get_secret_value()) < 32:
             raise ValueError(
                 "SECRET_KEY must be at least 32 characters for HS256 security. "
-                "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
+                'Generate one with: python -c "import secrets; print(secrets.token_hex(32))"'
             )
         return v
 
@@ -158,9 +157,7 @@ class Settings(BaseSettings):
     @property
     def sync_database_url(self) -> str:
         """Synchronous URL for Alembic migrations (uses psycopg2)."""
-        return self.DATABASE_URL.replace(
-            "postgresql+asyncpg://", "postgresql+psycopg2://"
-        )
+        return self.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
 
     @property
     def log_level_int(self) -> int:

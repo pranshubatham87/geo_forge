@@ -9,11 +9,11 @@ failure (slow/dead client) is logged but does not block the consumer or
 cause reprocessing. This is intentional — WebSocket delivery is inherently
 unreliable and clients should handle reconnection and missed events.
 """
+
 from __future__ import annotations
 
 import asyncio
 import json
-from typing import Optional
 
 from aiokafka import AIOKafkaConsumer
 from aiokafka.errors import KafkaError
@@ -36,8 +36,8 @@ class WSNotificationConsumer:
     def __init__(self, bootstrap_servers: str, manager: ConnectionManager) -> None:
         self._bootstrap_servers = bootstrap_servers
         self._manager = manager
-        self._consumer: Optional[AIOKafkaConsumer] = None
-        self._task: Optional[asyncio.Task] = None
+        self._consumer: AIOKafkaConsumer | None = None
+        self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
         """Create the AIOKafkaConsumer and launch the poll loop as a background task."""
@@ -49,9 +49,7 @@ class WSNotificationConsumer:
             enable_auto_commit=True,
         )
         await self._consumer.start()
-        self._task = asyncio.create_task(
-            self._run_loop(), name="ws-notification-consumer-loop"
-        )
+        self._task = asyncio.create_task(self._run_loop(), name="ws-notification-consumer-loop")
         logger.info(
             "ws_notification_consumer_started",
             topic=TOPIC_WS_NOTIFICATIONS,

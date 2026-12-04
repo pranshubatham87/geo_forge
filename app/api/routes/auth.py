@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
@@ -25,7 +25,6 @@ from app.models.user import User
 from app.services.auth import (
     DUMMY_HASH,
     InvalidTokenError,
-    TokenExpiredError,
     create_access_token,
     create_refresh_token,
     decode_refresh_token,
@@ -110,9 +109,7 @@ async def login(
     On failure we always return the same error message regardless of whether the
     email exists — prevents user enumeration.
     """
-    result = await db.execute(
-        select(User).where(User.email == body.email)
-    )
+    result = await db.execute(select(User).where(User.email == body.email))
     user: User | None = result.scalar_one_or_none()
 
     # Constant-time path: always call verify_password even on "not found".
@@ -130,15 +127,13 @@ async def login(
         raise ForbiddenError(_WRONG_CREDENTIALS_MSG)
 
     # Verify tenant
-    tenant_result = await db.execute(
-        select(Tenant).where(Tenant.id == user.tenant_id)
-    )
+    tenant_result = await db.execute(select(Tenant).where(Tenant.id == user.tenant_id))
     tenant = tenant_result.scalar_one_or_none()
     if tenant is None or not tenant.is_active:
         raise ForbiddenError(_WRONG_CREDENTIALS_MSG)
 
     # Update last_login and opportunistically rehash if parameters are outdated.
-    user.last_login = datetime.now(timezone.utc)
+    user.last_login = datetime.now(UTC)
     if password_needs_rehash(user.hashed_password):
         user.hashed_password = hash_password(body.password)
         logger.info("password_rehashed", user_id=str(user.id))
@@ -178,18 +173,14 @@ async def refresh(
         raise InvalidTokenError("Refresh token contains invalid claims.")
 
     result = await db.execute(
-        select(User)
-        .where(User.id == user_id)
-        .where(User.tenant_id == tenant_id)
+        select(User).where(User.id == user_id).where(User.tenant_id == tenant_id)
     )
     user: User | None = result.scalar_one_or_none()
 
     if user is None or not user.is_active:
         raise InvalidTokenError("User not found or account inactive.")
 
-    tenant_result = await db.execute(
-        select(Tenant).where(Tenant.id == tenant_id)
-    )
+    tenant_result = await db.execute(select(Tenant).where(Tenant.id == tenant_id))
     tenant = tenant_result.scalar_one_or_none()
     if tenant is None or not tenant.is_active:
         raise InvalidTokenError("Tenant inactive or not found.")

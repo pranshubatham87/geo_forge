@@ -10,11 +10,11 @@ Security invariants:
   - All queries include WHERE tenant_id = :tenant_id.
   - Raw coordinates are never written to logs.
 """
+
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import List, Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -78,7 +78,7 @@ async def get_heatmap(
     )
     rows = result.fetchall()
 
-    cells: List[HeatmapCell] = [
+    cells: list[HeatmapCell] = [
         HeatmapCell(
             h3_cell_id=row.h3_cell_id,
             h3_resolution=row.h3_resolution,

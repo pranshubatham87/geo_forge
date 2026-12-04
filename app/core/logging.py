@@ -8,28 +8,23 @@ import structlog
 from structlog.types import EventDict, Processor
 
 
-def _add_service_context(
-    logger: Any, method: str, event_dict: EventDict
-) -> EventDict:
+def _add_service_context(logger: Any, method: str, event_dict: EventDict) -> EventDict:
     """Inject service-level context into every log record."""
     from app.core.config import get_settings  # local import to avoid circular
+
     settings = get_settings()
     event_dict.setdefault("service", settings.SERVICE_NAME)
     event_dict.setdefault("environment", settings.ENVIRONMENT)
     return event_dict
 
 
-def _drop_color_message_key(
-    logger: Any, method: str, event_dict: EventDict
-) -> EventDict:
+def _drop_color_message_key(logger: Any, method: str, event_dict: EventDict) -> EventDict:
     """Remove uvicorn's color_message key — it duplicates the message field."""
     event_dict.pop("color_message", None)
     return event_dict
 
 
-def _censor_sensitive_fields(
-    logger: Any, method: str, event_dict: EventDict
-) -> EventDict:
+def _censor_sensitive_fields(logger: Any, method: str, event_dict: EventDict) -> EventDict:
     """Prevent raw location data and secrets from appearing in logs."""
     for key in ("latitude", "longitude", "password", "secret", "token", "access_token"):
         if key in event_dict:
@@ -59,7 +54,8 @@ def configure_logging(log_level: str = "INFO", environment: str = "development")
         renderer = structlog.dev.ConsoleRenderer(colors=True)
 
     structlog.configure(
-        processors=shared_processors + [
+        processors=shared_processors
+        + [
             # Prepare for stdlib logging bridge
             structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
         ],

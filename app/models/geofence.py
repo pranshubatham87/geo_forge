@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from geoalchemy2 import Geometry
-from sqlalchemy import (
-    Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
-)
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedAtMixin, TimestampMixin, UUIDPrimaryKeyMixin
@@ -24,6 +22,7 @@ class Geofence(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     Geometry: POLYGON, SRID 4326.
     Validation: performed at API layer (ST_IsValid, vertex count, area checks).
     """
+
     __tablename__ = "geofences"
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -61,10 +60,12 @@ class DeviceGeofenceState(Base):
     Rows are created when a device's location is first evaluated against a geofence.
     Initial state: is_inside is determined by the first event's position.
     """
+
     __tablename__ = "device_geofence_states"
     __table_args__ = (
         UniqueConstraint(
-            "device_id", "geofence_id",
+            "device_id",
+            "geofence_id",
             name="uq_device_geofence_state_pair",
         ),
     )
@@ -78,16 +79,14 @@ class DeviceGeofenceState(Base):
         primary_key=True,
     )
     is_inside: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    last_event_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+    last_event_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("location_events.event_id", ondelete="SET NULL"),
         nullable=True,
     )
-    last_transition_at: Mapped[Optional[datetime]] = mapped_column(
+    last_transition_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     def __repr__(self) -> str:
         return (
@@ -105,10 +104,13 @@ class GeofenceTransitionEvent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
     Transition types: ENTER, EXIT.
     """
+
     __tablename__ = "geofence_transition_events"
     __table_args__ = (
         UniqueConstraint(
-            "device_id", "geofence_id", "triggering_event_id",
+            "device_id",
+            "geofence_id",
+            "triggering_event_id",
             name="uq_geofence_transition_per_event",
         ),
     )

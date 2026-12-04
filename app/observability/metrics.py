@@ -9,6 +9,7 @@ increment/observe them directly:
 
 The /metrics endpoint is a Prometheus ASGI app mounted in create_app().
 """
+
 from __future__ import annotations
 
 from prometheus_client import Counter, Gauge, Histogram, make_asgi_app

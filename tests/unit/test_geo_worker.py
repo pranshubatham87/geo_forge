@@ -9,12 +9,13 @@ Tests verify:
   - _publish_downstream sends to both geofence-events and analytics-events
   - full process_message wires these together correctly
 """
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock, call, patch
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -94,8 +95,6 @@ class TestGeoWorkerProcessMessage:
 
         # Kafka producer called twice (geofence-events + analytics-events)
         assert kp.send_and_wait.call_count == 2
-        topics = {c.kwargs.get("value") or c.args[0] for c in kp.send_and_wait.call_args_list}
-        # Verify topic names in args
         called_topics = [c.args[0] for c in kp.send_and_wait.call_args_list]
         assert "geofence-events" in called_topics
         assert "analytics-events" in called_topics
@@ -124,14 +123,12 @@ class TestGeoWorkerProcessMessage:
         db = _make_db_ctx()
         worker = _make_worker()
 
-        from sqlalchemy import text
-
         await worker._update_location_event(
             db,
             event_id=uuid.uuid4(),
             latitude=10.0,
             longitude=20.0,
-            now=datetime.now(tz=timezone.utc),
+            now=datetime.now(tz=UTC),
         )
 
         db.execute.assert_awaited_once()
@@ -155,8 +152,8 @@ class TestGeoWorkerProcessMessage:
             speed=50.0,
             heading=90.0,
             event_id=uuid.uuid4(),
-            event_timestamp=datetime(2024, 1, 15, 12, 0, 0, tzinfo=timezone.utc),
-            now=datetime.now(tz=timezone.utc),
+            event_timestamp=datetime(2024, 1, 15, 12, 0, 0, tzinfo=UTC),
+            now=datetime.now(tz=UTC),
         )
 
         db.execute.assert_awaited_once()
@@ -177,7 +174,7 @@ class TestGeoWorkerProcessMessage:
             longitude=-122.0,
             speed=None,
             heading=None,
-            event_timestamp=datetime(2024, 1, 15, tzinfo=timezone.utc),
+            event_timestamp=datetime(2024, 1, 15, tzinfo=UTC),
             processing_state="PROCESSED",
         )
 
@@ -200,7 +197,7 @@ class TestGeoWorkerProcessMessage:
             longitude=-122.0,
             speed=None,
             heading=None,
-            event_timestamp=datetime(2024, 1, 15, tzinfo=timezone.utc),
+            event_timestamp=datetime(2024, 1, 15, tzinfo=UTC),
             processing_state="PROCESSED",
         )
 

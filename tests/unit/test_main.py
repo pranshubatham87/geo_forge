@@ -5,10 +5,10 @@ test the lifespan coroutine directly by calling it as a context manager.
 This confirms that startup reads the correct settings keys and that a
 missing required setting raises immediately.
 """
+
 from __future__ import annotations
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch, call
+from unittest.mock import AsyncMock, MagicMock, patch
 
 
 class TestLifespanSettingsKeys:
@@ -18,6 +18,7 @@ class TestLifespanSettingsKeys:
         """P0-R1 regression: settings.DATABASE_MAX_OVERFLOW does not exist.
         The correct key is DATABASE_POOL_MAX_OVERFLOW."""
         from app.core.config import get_settings
+
         settings = get_settings()
         # Must not raise AttributeError
         assert hasattr(settings, "DATABASE_POOL_MAX_OVERFLOW")
@@ -58,7 +59,8 @@ class TestLifespanSettingsKeys:
             patch("app.main.WSNotificationConsumer", return_value=mock_worker),
             patch("app.main.configure_tracing"),
         ):
-            from app.main import lifespan, create_app
+            from app.main import create_app, lifespan
+
             app = create_app()
 
             # Drive lifespan directly — not via ASGITransport
@@ -66,6 +68,7 @@ class TestLifespanSettingsKeys:
                 pass
 
         from app.core.config import get_settings
+
         settings = get_settings()
 
         mock_init_engine.assert_called_once_with(
@@ -77,9 +80,7 @@ class TestLifespanSettingsKeys:
             statement_timeout_ms=settings.DATABASE_STATEMENT_TIMEOUT_MS,
         )
         mock_init_redis.assert_called_once_with(redis_url=settings.REDIS_URL)
-        mock_init_kafka.assert_awaited_once_with(
-            bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS
-        )
+        mock_init_kafka.assert_awaited_once_with(bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS)
 
     async def test_lifespan_calls_close_on_shutdown(self, valid_env):
         mock_close_engine = AsyncMock()
@@ -106,7 +107,8 @@ class TestLifespanSettingsKeys:
             patch("app.main.WSNotificationConsumer", return_value=mock_worker),
             patch("app.main.configure_tracing"),
         ):
-            from app.main import lifespan, create_app
+            from app.main import create_app, lifespan
+
             app = create_app()
             async with lifespan(app):
                 pass

@@ -2,24 +2,26 @@
 
 Uses app.dependency_overrides to inject mock DB/Redis/Kafka — no real infrastructure.
 """
+
 from __future__ import annotations
 
-import uuid
 import datetime as _dt
-from unittest.mock import AsyncMock, MagicMock, patch
+import uuid
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-
 # ---------------------------------------------------------------------------
 # Module-level app fixture
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(scope="module")
 def app():
     import os
+
     os.environ.setdefault("SECRET_KEY", "a" * 64)
     os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@h:5432/db")
     os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
@@ -28,10 +30,12 @@ def app():
     os.environ.setdefault("LOG_LEVEL", "DEBUG")
 
     from app.core.config import get_settings
+
     get_settings.cache_clear()
     get_settings()
 
     from app.main import create_app
+
     return create_app()
 
 
@@ -39,8 +43,9 @@ def app():
 # Mock helpers
 # ---------------------------------------------------------------------------
 
+
 def _now():
-    return _dt.datetime.now(_dt.timezone.utc)
+    return _dt.datetime.now(_dt.UTC)
 
 
 def _make_nested_ctx(flush_raises=None):
@@ -97,18 +102,21 @@ def _scalars(values):
 def _db_override(session):
     async def _gen():
         yield session
+
     return _gen
 
 
 def _redis_override(redis):
     async def _gen():
         yield redis
+
     return _gen
 
 
 def _kafka_override(producer):
     async def _gen():
         yield producer
+
     return _gen
 
 
@@ -145,6 +153,7 @@ def _make_tenant(user=None):
 def _make_redis(over_limit: bool = False, dedup_new: bool = True, should_raise: bool = False):
     """Build a mock Redis that simulates rate limit pipeline + SETNX."""
     from redis.exceptions import RedisError
+
     mock_pipeline = AsyncMock()
     mock_pipeline.incrby = AsyncMock(return_value=None)
     mock_pipeline.expire = AsyncMock(return_value=None)
@@ -167,6 +176,7 @@ def _make_redis(over_limit: bool = False, dedup_new: bool = True, should_raise: 
 
 def _make_kafka_producer(should_raise: bool = False):
     from aiokafka.errors import KafkaConnectionError
+
     producer = MagicMock()
     if should_raise:
         producer.send_and_wait = AsyncMock(side_effect=KafkaConnectionError())
@@ -181,6 +191,7 @@ def _make_kafka_producer(should_raise: bool = False):
 
 def _make_access_token(user):
     from app.services.auth import create_access_token
+
     return create_access_token(
         user_id=user.id,
         tenant_id=user.tenant_id,
@@ -192,33 +203,35 @@ def _make_access_token(user):
 # POST /v1/devices — register device
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 class TestRegisterDevice:
     @pytest_asyncio.fixture
     async def client_user(self, app):
         """Client with an authenticated write-role user."""
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user(role="write")
-        tenant = _make_tenant(user=user)
+        _make_tenant(user=user)
         session = _make_session()
 
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             yield ac, user, session
         app.dependency_overrides.clear()
 
     async def test_register_device_returns_201(self, client_user):
         client, user, session = client_user
-        resp = await client.post("/v1/devices", json={
-            "device_name": "GPS Tracker Alpha",
-            "device_type": "gps_tracker",
-        })
+        resp = await client.post(
+            "/v1/devices",
+            json={
+                "device_name": "GPS Tracker Alpha",
+                "device_type": "gps_tracker",
+            },
+        )
         assert resp.status_code == 201, resp.text
         body = resp.json()
         assert body["device_name"] == "GPS Tracker Alpha"
@@ -237,38 +250,41 @@ class TestRegisterDevice:
         assert resp.status_code == 422
 
     async def test_register_device_read_only_role_returns_403(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user(role="read_only")
         session = _make_session()
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
-            resp = await ac.post("/v1/devices", json={
-                "device_name": "GPS Tracker",
-                "device_type": "gps_tracker",
-            })
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            resp = await ac.post(
+                "/v1/devices",
+                json={
+                    "device_name": "GPS Tracker",
+                    "device_type": "gps_tracker",
+                },
+            )
         app.dependency_overrides.clear()
         assert resp.status_code == 403
 
     async def test_register_device_unauthenticated_returns_401_or_403(self, app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
-            resp = await ac.post("/v1/devices", json={
-                "device_name": "GPS",
-                "device_type": "gps_tracker",
-            })
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            resp = await ac.post(
+                "/v1/devices",
+                json={
+                    "device_name": "GPS",
+                    "device_type": "gps_tracker",
+                },
+            )
         assert resp.status_code in (401, 403)
 
 
 # ---------------------------------------------------------------------------
 # GET /v1/devices/{device_id}/location
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 class TestGetDeviceLocation:
@@ -285,8 +301,8 @@ class TestGetDeviceLocation:
         return loc
 
     async def test_get_location_returns_200(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user()
         device_id = uuid.uuid4()
@@ -296,9 +312,7 @@ class TestGetDeviceLocation:
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{device_id}/location")
         app.dependency_overrides.clear()
 
@@ -309,8 +323,8 @@ class TestGetDeviceLocation:
         assert str(body["device_id"]) == str(device_id)
 
     async def test_get_location_no_data_returns_404(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user()
         device_id = uuid.uuid4()
@@ -322,17 +336,15 @@ class TestGetDeviceLocation:
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{device_id}/location")
         app.dependency_overrides.clear()
 
         assert resp.status_code == 404
 
     async def test_get_location_device_not_found_returns_404(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user()
         device_id = uuid.uuid4()
@@ -342,18 +354,14 @@ class TestGetDeviceLocation:
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{device_id}/location")
         app.dependency_overrides.clear()
 
         assert resp.status_code == 404
 
     async def test_get_location_unauthenticated_returns_401_or_403(self, app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{uuid.uuid4()}/location")
         assert resp.status_code in (401, 403)
 
@@ -361,6 +369,7 @@ class TestGetDeviceLocation:
 # ---------------------------------------------------------------------------
 # GET /v1/devices/{device_id}/trajectory
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 class TestGetDeviceTrajectory:
@@ -380,8 +389,8 @@ class TestGetDeviceTrajectory:
         return e
 
     async def test_get_trajectory_returns_200(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user()
         device_id = uuid.uuid4()
@@ -395,9 +404,7 @@ class TestGetDeviceTrajectory:
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{device_id}/trajectory")
         app.dependency_overrides.clear()
 
@@ -408,8 +415,8 @@ class TestGetDeviceTrajectory:
         assert body["next_cursor"] is None
 
     async def test_get_trajectory_device_not_found_returns_404(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user()
         session = _make_session(_scalar(None))
@@ -417,17 +424,15 @@ class TestGetDeviceTrajectory:
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{uuid.uuid4()}/trajectory")
         app.dependency_overrides.clear()
 
         assert resp.status_code == 404
 
     async def test_get_trajectory_empty_returns_200_empty_items(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user()
         device = _make_device(tenant_id=user.tenant_id)
@@ -436,9 +441,7 @@ class TestGetDeviceTrajectory:
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{device.id}/trajectory")
         app.dependency_overrides.clear()
 
@@ -446,8 +449,8 @@ class TestGetDeviceTrajectory:
         assert resp.json()["items"] == []
 
     async def test_get_trajectory_limit_query_param(self, app):
-        from app.database.session import get_db
         from app.api.dependencies.auth import get_current_user
+        from app.database.session import get_db
 
         user = _make_user()
         device = _make_device(tenant_id=user.tenant_id)
@@ -456,9 +459,7 @@ class TestGetDeviceTrajectory:
         app.dependency_overrides[get_db] = _db_override(session)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.get(f"/v1/devices/{device.id}/trajectory?limit=50")
         app.dependency_overrides.clear()
 
@@ -469,11 +470,13 @@ class TestGetDeviceTrajectory:
 # POST /v1/events/batch
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 class TestBatchIngest:
     def _event_payload(self, device_id=None, offset_seconds: int = 10):
-        from datetime import timedelta, timezone
-        ts = (_dt.datetime.now(tz=timezone.utc) - timedelta(seconds=offset_seconds)).isoformat()
+        from datetime import timedelta
+
+        ts = (_dt.datetime.now(tz=_dt.UTC) - timedelta(seconds=offset_seconds)).isoformat()
         return {
             "event_id": str(uuid.uuid4()),
             "device_id": str(device_id or uuid.uuid4()),
@@ -485,10 +488,10 @@ class TestBatchIngest:
         }
 
     async def test_batch_ingest_accepted_returns_202(self, app):
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
         from app.api.dependencies.auth import get_current_user
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="write")
         device_id = uuid.uuid4()
@@ -513,9 +516,7 @@ class TestBatchIngest:
 
         payload = {"events": [self._event_payload(device_id=device_id)]}
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json=payload)
         app.dependency_overrides.clear()
 
@@ -530,11 +531,10 @@ class TestBatchIngest:
         assert body["results"][0]["status"] == "accepted"
 
     async def test_batch_ingest_too_late_event(self, app):
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
         from app.api.dependencies.auth import get_current_user
-        from app.core.config import get_settings
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="write")
         device_id = uuid.uuid4()
@@ -551,18 +551,20 @@ class TestBatchIngest:
         app.dependency_overrides[get_current_user] = lambda: user
 
         # Event older than MAX_LATENESS_SECONDS (default 300s)
-        too_old = (_dt.datetime.now(tz=_dt.timezone.utc) - _dt.timedelta(seconds=400)).isoformat()
-        payload = {"events": [{
-            "event_id": str(uuid.uuid4()),
-            "device_id": str(device_id),
-            "latitude": 37.0,
-            "longitude": -122.0,
-            "event_timestamp": too_old,
-        }]}
+        too_old = (_dt.datetime.now(tz=_dt.UTC) - _dt.timedelta(seconds=400)).isoformat()
+        payload = {
+            "events": [
+                {
+                    "event_id": str(uuid.uuid4()),
+                    "device_id": str(device_id),
+                    "latitude": 37.0,
+                    "longitude": -122.0,
+                    "event_timestamp": too_old,
+                }
+            ]
+        }
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json=payload)
         app.dependency_overrides.clear()
 
@@ -572,10 +574,10 @@ class TestBatchIngest:
         assert body["accepted"] == 0
 
     async def test_batch_ingest_rate_limit_exceeded_returns_429(self, app):
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
         from app.api.dependencies.auth import get_current_user
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="write")
 
@@ -590,19 +592,17 @@ class TestBatchIngest:
 
         payload = {"events": [self._event_payload()]}
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json=payload)
         app.dependency_overrides.clear()
 
         assert resp.status_code == 429
 
     async def test_batch_ingest_kafka_down_event_rejected(self, app):
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
         from app.api.dependencies.auth import get_current_user
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="write")
         device_id = uuid.uuid4()
@@ -620,9 +620,7 @@ class TestBatchIngest:
 
         payload = {"events": [self._event_payload(device_id=device_id)]}
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json=payload)
         app.dependency_overrides.clear()
 
@@ -633,10 +631,10 @@ class TestBatchIngest:
         assert result["status"] == "rejected"
 
     async def test_batch_ingest_empty_events_returns_422(self, app):
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
         from app.api.dependencies.auth import get_current_user
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="write")
         session = _make_session()
@@ -648,19 +646,17 @@ class TestBatchIngest:
         app.dependency_overrides[get_kafka_producer] = _kafka_override(kafka)
         app.dependency_overrides[get_current_user] = lambda: user
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json={"events": []})
         app.dependency_overrides.clear()
 
         assert resp.status_code == 422
 
     async def test_batch_ingest_read_only_role_returns_403(self, app):
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
         from app.api.dependencies.auth import get_current_user
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="read_only")
         session = _make_session()
@@ -674,27 +670,23 @@ class TestBatchIngest:
 
         payload = {"events": [self._event_payload()]}
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json=payload)
         app.dependency_overrides.clear()
 
         assert resp.status_code == 403
 
     async def test_batch_ingest_unauthenticated_returns_401_or_403(self, app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json={"events": [self._event_payload()]})
         assert resp.status_code in (401, 403)
 
     async def test_batch_ingest_redis_dedup_returns_duplicate(self, app):
         """Redis SETNX returns None → event is a duplicate, not rejected."""
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
         from app.api.dependencies.auth import get_current_user
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="write")
         device_id = uuid.uuid4()
@@ -713,9 +705,7 @@ class TestBatchIngest:
 
         payload = {"events": [self._event_payload(device_id=device_id)]}
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json=payload)
         app.dependency_overrides.clear()
 
@@ -732,10 +722,11 @@ class TestBatchIngest:
         db.rollback() on event 2 must NOT destroy event 1.
         """
         from sqlalchemy.exc import IntegrityError as SAIntegrityError
-        from app.database.session import get_db
-        from app.database.redis import get_redis
-        from app.kafka.producer import get_kafka_producer
+
         from app.api.dependencies.auth import get_current_user
+        from app.database.redis import get_redis
+        from app.database.session import get_db
+        from app.kafka.producer import get_kafka_producer
 
         user = _make_user(role="write")
         device_id = uuid.uuid4()
@@ -745,6 +736,7 @@ class TestBatchIngest:
 
         # flush() raises IntegrityError on second call (event 2)
         flush_call_count = {"n": 0}
+
         async def _flush_side_effect():
             flush_call_count["n"] += 1
             if flush_call_count["n"] == 2:
@@ -769,17 +761,17 @@ class TestBatchIngest:
 
         event_id_1 = uuid.uuid4()
         event_id_2 = uuid.uuid4()
-        payload = {"events": [
-            self._event_payload(device_id=device_id),  # will be accepted
-            self._event_payload(device_id=device_id),  # flush raises IntegrityError → duplicate
-        ]}
+        payload = {
+            "events": [
+                self._event_payload(device_id=device_id),  # will be accepted
+                self._event_payload(device_id=device_id),  # flush raises IntegrityError → duplicate
+            ]
+        }
         # Assign known event_ids for assertion
         payload["events"][0]["event_id"] = str(event_id_1)
         payload["events"][1]["event_id"] = str(event_id_2)
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             resp = await ac.post("/v1/events/batch", json=payload)
         app.dependency_overrides.clear()
 

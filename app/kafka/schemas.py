@@ -12,12 +12,12 @@ Privacy note: latitude/longitude values ARE present in Kafka messages because
 consumers need them for processing. The structlog censor processor prevents
 them from appearing in application logs.
 """
+
 from __future__ import annotations
 
 import json
 import uuid
 from datetime import datetime
-from typing import Optional
 
 
 def build_location_event_message(
@@ -27,8 +27,8 @@ def build_location_event_message(
     tenant_id: uuid.UUID,
     latitude: float,
     longitude: float,
-    speed: Optional[float],
-    heading: Optional[float],
+    speed: float | None,
+    heading: float | None,
     event_timestamp: datetime,
     ingested_at: datetime,
     processing_state: str,
@@ -71,8 +71,16 @@ def parse_location_event_message(raw: str | bytes) -> dict:
     except json.JSONDecodeError as exc:
         raise ValueError(f"Invalid JSON in Kafka message: {exc}") from exc
 
-    required = {"event_id", "device_id", "tenant_id", "latitude", "longitude",
-                "event_timestamp", "ingested_at", "processing_state"}
+    required = {
+        "event_id",
+        "device_id",
+        "tenant_id",
+        "latitude",
+        "longitude",
+        "event_timestamp",
+        "ingested_at",
+        "processing_state",
+    }
     missing = required - set(data.keys())
     if missing:
         raise ValueError(f"Kafka message missing required fields: {missing}")
@@ -81,6 +89,7 @@ def parse_location_event_message(raw: str | bytes) -> dict:
 
 # ── Geofence-events ───────────────────────────────────────────────────────────
 
+
 def build_geofence_event_message(
     *,
     event_id: uuid.UUID,
@@ -88,8 +97,8 @@ def build_geofence_event_message(
     tenant_id: uuid.UUID,
     latitude: float,
     longitude: float,
-    speed: Optional[float],
-    heading: Optional[float],
+    speed: float | None,
+    heading: float | None,
     event_timestamp: datetime,
     processing_state: str,
 ) -> str:
@@ -123,8 +132,15 @@ def parse_geofence_event_message(raw: str | bytes) -> dict:
     except json.JSONDecodeError as exc:
         raise ValueError(f"Invalid JSON in geofence-events message: {exc}") from exc
 
-    required = {"event_id", "device_id", "tenant_id", "latitude", "longitude",
-                "event_timestamp", "processing_state"}
+    required = {
+        "event_id",
+        "device_id",
+        "tenant_id",
+        "latitude",
+        "longitude",
+        "event_timestamp",
+        "processing_state",
+    }
     missing = required - set(data.keys())
     if missing:
         raise ValueError(f"geofence-events message missing required fields: {missing}")
@@ -132,6 +148,7 @@ def parse_geofence_event_message(raw: str | bytes) -> dict:
 
 
 # ── Analytics-events ──────────────────────────────────────────────────────────
+
 
 def parse_analytics_event_message(raw: str | bytes) -> dict:
     if isinstance(raw, bytes):
@@ -141,8 +158,15 @@ def parse_analytics_event_message(raw: str | bytes) -> dict:
     except json.JSONDecodeError as exc:
         raise ValueError(f"Invalid JSON in analytics-events message: {exc}") from exc
 
-    required = {"event_id", "device_id", "tenant_id", "latitude", "longitude",
-                "event_timestamp", "processing_state"}
+    required = {
+        "event_id",
+        "device_id",
+        "tenant_id",
+        "latitude",
+        "longitude",
+        "event_timestamp",
+        "processing_state",
+    }
     missing = required - set(data.keys())
     if missing:
         raise ValueError(f"analytics-events message missing required fields: {missing}")
@@ -156,8 +180,8 @@ def build_analytics_event_message(
     tenant_id: uuid.UUID,
     latitude: float,
     longitude: float,
-    speed: Optional[float],
-    heading: Optional[float],
+    speed: float | None,
+    heading: float | None,
     event_timestamp: datetime,
     processing_state: str,
 ) -> str:
@@ -178,6 +202,7 @@ def build_analytics_event_message(
 
 
 # ── WebSocket notifications ───────────────────────────────────────────────────
+
 
 def build_ws_notification_message(
     *,

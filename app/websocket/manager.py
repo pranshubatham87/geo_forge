@@ -9,10 +9,10 @@ Data from tenant A is never sent to connections belonging to tenant B.
 Slow/disconnected clients are removed silently during broadcast so they never
 block delivery to healthy clients.
 """
+
 from __future__ import annotations
 
 import asyncio
-from typing import Optional
 
 from fastapi import WebSocket, WebSocketDisconnect
 
@@ -20,7 +20,7 @@ from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
-_manager: Optional["ConnectionManager"] = None
+_manager: ConnectionManager | None = None
 
 
 class ConnectionManager:

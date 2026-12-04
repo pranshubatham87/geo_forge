@@ -17,13 +17,13 @@ Failure modes:
   - Partial batch failure → each event's produce() is awaited individually; a failure on
     one event does not prevent other events from being produced.
 """
+
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 from aiokafka import AIOKafkaProducer
-from aiokafka.errors import KafkaError
 
 from app.core.logging import get_logger
 
@@ -37,7 +37,7 @@ TOPIC_WS_NOTIFICATIONS = "ws-notifications"
 TOPIC_REPLAY_EVENTS = "replay-events"
 TOPIC_DEAD_LETTER = "dead-letter-events"
 
-_producer: Optional[AIOKafkaProducer] = None
+_producer: AIOKafkaProducer | None = None
 
 
 class DeliveryResult(NamedTuple):
@@ -107,8 +107,8 @@ def get_producer_instance() -> AIOKafkaProducer:
 async def produce(
     topic: str,
     value: str,
-    key: Optional[str] = None,
-    headers: Optional[dict[str, str]] = None,
+    key: str | None = None,
+    headers: dict[str, str] | None = None,
 ) -> DeliveryResult:
     """
     Produce a single message and await delivery confirmation.
@@ -119,9 +119,7 @@ async def produce(
     if _producer is None:
         raise RuntimeError("Kafka producer has not been initialized.")
 
-    encoded_headers = (
-        [(k, v.encode("utf-8")) for k, v in headers.items()] if headers else None
-    )
+    encoded_headers = [(k, v.encode("utf-8")) for k, v in headers.items()] if headers else None
 
     record_metadata = await _producer.send_and_wait(
         topic,

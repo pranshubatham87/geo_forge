@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import uuid
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
-from sqlalchemy import ForeignKey, JSON, String
+from sqlalchemy import JSON, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.location_event import LatestDeviceLocation, LocationEvent
     from app.models.tenant import Tenant
     from app.models.user import User
-    from app.models.location_event import LocationEvent, LatestDeviceLocation
 
 
 class Device(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -29,17 +29,15 @@ class Device(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     device_name: Mapped[str] = mapped_column(String(255), nullable=False)
     device_type: Mapped[str] = mapped_column(String(100), nullable=False)
     # metadata is a reserved attribute name in SQLAlchemy; use device_metadata
-    device_metadata: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(50), nullable=False, default="active"
-    )
+    device_metadata: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    status: Mapped[str] = mapped_column(String(50), nullable=False, default="active")
 
     tenant: Mapped[Tenant] = relationship("Tenant", back_populates="devices")
     registrar: Mapped[User] = relationship("User", foreign_keys=[registered_by])
     location_events: Mapped[list[LocationEvent]] = relationship(
         "LocationEvent", back_populates="device"
     )
-    latest_location: Mapped[Optional[LatestDeviceLocation]] = relationship(
+    latest_location: Mapped[LatestDeviceLocation | None] = relationship(
         "LatestDeviceLocation", back_populates="device", uselist=False
     )
 

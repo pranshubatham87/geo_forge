@@ -3,19 +3,20 @@
 Uses FastAPI's app.dependency_overrides to inject mock DB sessions —
 the correct pattern for testing routes without a live database.
 """
+
 from __future__ import annotations
 
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-
 # ---------------------------------------------------------------------------
 # App fixture — shared by all tests in this module
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture(scope="module")
 def app(tmp_path_factory):
@@ -26,6 +27,7 @@ def app(tmp_path_factory):
     import app.main so patch() can resolve its namespace.
     """
     import os
+
     os.environ.setdefault("SECRET_KEY", "a" * 64)
     os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@h:5432/db")
     os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
@@ -34,11 +36,13 @@ def app(tmp_path_factory):
     os.environ.setdefault("LOG_LEVEL", "DEBUG")
 
     from app.core.config import get_settings
+
     get_settings.cache_clear()
     get_settings()
 
     import app.main as _m  # noqa: F401 — ensures module is loaded before patch
     from app.main import create_app
+
     return create_app()
 
 
@@ -46,9 +50,11 @@ def app(tmp_path_factory):
 # Session mock helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_session(*execute_returns):
     """Return an AsyncSession mock whose execute() yields results in order."""
     import datetime as _dt
+
     session = AsyncMock()
     session.commit = AsyncMock()
     session.rollback = AsyncMock()
@@ -56,9 +62,11 @@ def _make_session(*execute_returns):
     session.execute = AsyncMock(side_effect=list(execute_returns))
 
     async def _refresh(obj):
-        now = _dt.datetime.now(_dt.timezone.utc)
+        now = _dt.datetime.now(_dt.UTC)
         if getattr(obj, "created_at", None) is None:
-            object.__setattr__(obj, "created_at", now) if hasattr(type(obj), "__slots__") else setattr(obj, "created_at", now)
+            object.__setattr__(obj, "created_at", now) if hasattr(
+                type(obj), "__slots__"
+            ) else setattr(obj, "created_at", now)
         if getattr(obj, "updated_at", None) is None:
             try:
                 setattr(obj, "updated_at", now)
@@ -78,13 +86,16 @@ def _scalar(value):
 
 def _db_override(session):
     """FastAPI dependency override factory that yields the given session."""
+
     async def _gen():
         yield session
+
     return _gen
 
 
 def _make_user(role: str = "admin"):
     from app.services.auth import hash_password
+
     u = MagicMock()
     u.id = uuid.uuid4()
     u.tenant_id = uuid.uuid4()
@@ -108,26 +119,29 @@ def _make_tenant(user=None):
 # POST /auth/register
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 class TestRegister:
     @pytest_asyncio.fixture
     async def client(self, app):
         from app.database.session import get_db
+
         session = _make_session()
         app.dependency_overrides[get_db] = _db_override(session)
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             yield ac
         app.dependency_overrides.clear()
 
     async def test_register_success_returns_201(self, client):
-        resp = await client.post("/auth/register", json={
-            "tenant_name": "Acme Corp",
-            "tenant_slug": "acme-corp",
-            "email": "admin@acme.example",
-            "password": "SecurePass123",
-        })
+        resp = await client.post(
+            "/auth/register",
+            json={
+                "tenant_name": "Acme Corp",
+                "tenant_slug": "acme-corp",
+                "email": "admin@acme.example",
+                "password": "SecurePass123",
+            },
+        )
         assert resp.status_code == 201
         body = resp.json()
         assert body["tenant"]["slug"] == "acme-corp"
@@ -136,55 +150,69 @@ class TestRegister:
         assert "hashed_password" not in str(body)
 
     async def test_register_password_too_short_returns_422(self, client):
-        resp = await client.post("/auth/register", json={
-            "tenant_name": "X",
-            "tenant_slug": "x-slug",
-            "email": "a@b.com",
-            "password": "Short1",
-        })
+        resp = await client.post(
+            "/auth/register",
+            json={
+                "tenant_name": "X",
+                "tenant_slug": "x-slug",
+                "email": "a@b.com",
+                "password": "Short1",
+            },
+        )
         assert resp.status_code == 422
 
     async def test_register_weak_password_no_uppercase_returns_422(self, client):
-        resp = await client.post("/auth/register", json={
-            "tenant_name": "X",
-            "tenant_slug": "x-slug",
-            "email": "a@b.com",
-            "password": "alllowercaselong1",
-        })
+        resp = await client.post(
+            "/auth/register",
+            json={
+                "tenant_name": "X",
+                "tenant_slug": "x-slug",
+                "email": "a@b.com",
+                "password": "alllowercaselong1",
+            },
+        )
         assert resp.status_code == 422
 
     async def test_register_invalid_slug_uppercase_returns_422(self, client):
-        resp = await client.post("/auth/register", json={
-            "tenant_name": "X",
-            "tenant_slug": "UPPERCASE-SLUG",
-            "email": "a@b.com",
-            "password": "ValidPass1",
-        })
+        resp = await client.post(
+            "/auth/register",
+            json={
+                "tenant_name": "X",
+                "tenant_slug": "UPPERCASE-SLUG",
+                "email": "a@b.com",
+                "password": "ValidPass1",
+            },
+        )
         assert resp.status_code == 422
 
     async def test_register_duplicate_slug_returns_409(self, app):
-        from app.database.session import get_db
         from sqlalchemy.exc import IntegrityError
+
+        from app.database.session import get_db
 
         session = AsyncMock()
         session.add = MagicMock()
-        session.commit = AsyncMock(side_effect=IntegrityError(
-            "duplicate key", params=None,
-            orig=Exception("uq_tenants_slug"),
-        ))
+        session.commit = AsyncMock(
+            side_effect=IntegrityError(
+                "duplicate key",
+                params=None,
+                orig=Exception("uq_tenants_slug"),
+            )
+        )
         session.rollback = AsyncMock()
 
         app.dependency_overrides[get_db] = _db_override(session)
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.post("/auth/register", json={
-                    "tenant_name": "Acme",
-                    "tenant_slug": "acme-corp",
-                    "email": "new@acme.example",
-                    "password": "SecurePass123",
-                })
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.post(
+                    "/auth/register",
+                    json={
+                        "tenant_name": "Acme",
+                        "tenant_slug": "acme-corp",
+                        "email": "new@acme.example",
+                        "password": "SecurePass123",
+                    },
+                )
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 409
@@ -195,6 +223,7 @@ class TestRegister:
 # POST /auth/login
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 class TestLogin:
     def _login_session(self, user, tenant):
@@ -203,22 +232,24 @@ class TestLogin:
     @pytest_asyncio.fixture
     async def client_with_valid_user(self, app):
         from app.database.session import get_db
+
         user = _make_user()
         tenant = _make_tenant(user)
         session = self._login_session(user, tenant)
         app.dependency_overrides[get_db] = _db_override(session)
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             yield ac, user
         app.dependency_overrides.clear()
 
     async def test_login_success_returns_tokens(self, client_with_valid_user):
         ac, user = client_with_valid_user
-        resp = await ac.post("/auth/login", json={
-            "email": user.email,
-            "password": "SecurePass123",
-        })
+        resp = await ac.post(
+            "/auth/login",
+            json={
+                "email": user.email,
+                "password": "SecurePass123",
+            },
+        )
         assert resp.status_code == 200
         body = resp.json()
         assert "access_token" in body
@@ -228,19 +259,21 @@ class TestLogin:
 
     async def test_login_wrong_password_returns_403(self, app):
         from app.database.session import get_db
+
         user = _make_user()
         tenant = _make_tenant(user)
         app.dependency_overrides[get_db] = _db_override(
             _make_session(_scalar(user), _scalar(tenant))
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.post("/auth/login", json={
-                    "email": user.email,
-                    "password": "WrongPassword1",
-                })
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.post(
+                    "/auth/login",
+                    json={
+                        "email": user.email,
+                        "password": "WrongPassword1",
+                    },
+                )
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 403
@@ -251,30 +284,33 @@ class TestLogin:
         the exact same HTTP status code AND response body.
         """
         from app.database.session import get_db
+
         user = _make_user()
 
         # Wrong password
         app.dependency_overrides[get_db] = _db_override(
             _make_session(_scalar(user), _scalar(_make_tenant(user)))
         )
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
-            wrong_pwd = await ac.post("/auth/login", json={
-                "email": user.email, "password": "WrongPassword1",
-            })
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            wrong_pwd = await ac.post(
+                "/auth/login",
+                json={
+                    "email": user.email,
+                    "password": "WrongPassword1",
+                },
+            )
         app.dependency_overrides.clear()
 
         # Nonexistent user
-        app.dependency_overrides[get_db] = _db_override(
-            _make_session(_scalar(None))
-        )
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
-            no_user = await ac.post("/auth/login", json={
-                "email": "ghost@nowhere.example", "password": "WrongPassword1",
-            })
+        app.dependency_overrides[get_db] = _db_override(_make_session(_scalar(None)))
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            no_user = await ac.post(
+                "/auth/login",
+                json={
+                    "email": "ghost@nowhere.example",
+                    "password": "WrongPassword1",
+                },
+            )
         app.dependency_overrides.clear()
 
         assert wrong_pwd.status_code == no_user.status_code == 403
@@ -284,21 +320,24 @@ class TestLogin:
 
     async def test_login_nonexistent_user_returns_403(self, app):
         from app.database.session import get_db
+
         app.dependency_overrides[get_db] = _db_override(_make_session(_scalar(None)))
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.post("/auth/login", json={
-                    "email": "ghost@nowhere.example",
-                    "password": "SecurePass123",
-                })
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.post(
+                    "/auth/login",
+                    json={
+                        "email": "ghost@nowhere.example",
+                        "password": "SecurePass123",
+                    },
+                )
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 403
 
     async def test_login_inactive_user_returns_403(self, app):
         from app.database.session import get_db
+
         user = _make_user()
         user.is_active = False
         tenant = _make_tenant(user)
@@ -306,19 +345,21 @@ class TestLogin:
             _make_session(_scalar(user), _scalar(tenant))
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.post("/auth/login", json={
-                    "email": user.email,
-                    "password": "SecurePass123",
-                })
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.post(
+                    "/auth/login",
+                    json={
+                        "email": user.email,
+                        "password": "SecurePass123",
+                    },
+                )
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 403
 
     async def test_login_inactive_tenant_returns_403(self, app):
         from app.database.session import get_db
+
         user = _make_user()
         tenant = _make_tenant(user)
         tenant.is_active = False
@@ -326,24 +367,29 @@ class TestLogin:
             _make_session(_scalar(user), _scalar(tenant))
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.post("/auth/login", json={
-                    "email": user.email,
-                    "password": "SecurePass123",
-                })
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.post(
+                    "/auth/login",
+                    json={
+                        "email": user.email,
+                        "password": "SecurePass123",
+                    },
+                )
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 403
 
     async def test_login_access_token_carries_role(self, client_with_valid_user):
         from app.services.auth import decode_access_token
+
         ac, user = client_with_valid_user
-        resp = await ac.post("/auth/login", json={
-            "email": user.email,
-            "password": "SecurePass123",
-        })
+        resp = await ac.post(
+            "/auth/login",
+            json={
+                "email": user.email,
+                "password": "SecurePass123",
+            },
+        )
         assert resp.status_code == 200
         payload = decode_access_token(resp.json()["access_token"])
         assert payload["role"] == user.role
@@ -354,11 +400,13 @@ class TestLogin:
 # POST /auth/refresh
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 class TestRefresh:
     async def test_refresh_with_valid_token_returns_new_access_token(self, app):
         from app.database.session import get_db
         from app.services.auth import create_refresh_token
+
         user = _make_user("write")
         tenant = _make_tenant(user)
         refresh_token = create_refresh_token(user.id, user.tenant_id)
@@ -367,9 +415,7 @@ class TestRefresh:
             _make_session(_scalar(user), _scalar(tenant))
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
                 resp = await ac.post("/auth/refresh", json={"refresh_token": refresh_token})
         finally:
             app.dependency_overrides.clear()
@@ -382,13 +428,12 @@ class TestRefresh:
     async def test_refresh_with_access_token_returns_401(self, app):
         from app.database.session import get_db
         from app.services.auth import create_access_token
+
         user = _make_user()
         access_token = create_access_token(user.id, user.tenant_id, "admin")
         app.dependency_overrides[get_db] = _db_override(_make_session())
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
                 resp = await ac.post("/auth/refresh", json={"refresh_token": access_token})
         finally:
             app.dependency_overrides.clear()
@@ -396,11 +441,10 @@ class TestRefresh:
 
     async def test_refresh_with_garbage_returns_401(self, app):
         from app.database.session import get_db
+
         app.dependency_overrides[get_db] = _db_override(_make_session())
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
                 resp = await ac.post("/auth/refresh", json={"refresh_token": "not.a.jwt"})
         finally:
             app.dependency_overrides.clear()
@@ -411,15 +455,15 @@ class TestRefresh:
 # GET /users/me
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 class TestGetMe:
     async def test_me_requires_bearer_token(self, app):
         from app.database.session import get_db
+
         app.dependency_overrides[get_db] = _db_override(_make_session())
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
                 resp = await ac.get("/users/me")
         finally:
             app.dependency_overrides.clear()
@@ -429,6 +473,7 @@ class TestGetMe:
     async def test_me_returns_own_profile(self, app):
         from app.database.session import get_db
         from app.services.auth import create_access_token
+
         user = _make_user()
         tenant = _make_tenant(user)
         token = create_access_token(user.id, user.tenant_id, "admin")
@@ -437,9 +482,7 @@ class TestGetMe:
             _make_session(_scalar(user), _scalar(tenant))
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
                 resp = await ac.get(
                     "/users/me",
                     headers={"Authorization": f"Bearer {token}"},
@@ -454,10 +497,11 @@ class TestGetMe:
         assert "hashed_password" not in body
 
     async def test_me_with_expired_token_returns_401(self, app, monkeypatch):
+        from datetime import timedelta as real_td
+
+        import app.services.auth as auth_mod
         from app.database.session import get_db
         from app.services.auth import create_access_token
-        import app.services.auth as auth_mod
-        from datetime import timedelta as real_td
 
         orig = real_td
 
@@ -470,12 +514,8 @@ class TestGetMe:
 
         app.dependency_overrides[get_db] = _db_override(_make_session())
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.get(
-                    "/users/me", headers={"Authorization": f"Bearer {token}"}
-                )
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.get("/users/me", headers={"Authorization": f"Bearer {token}"})
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 401
@@ -483,16 +523,13 @@ class TestGetMe:
     async def test_me_with_tampered_token_returns_401(self, app):
         from app.database.session import get_db
         from app.services.auth import create_access_token
+
         token = create_access_token(uuid.uuid4(), uuid.uuid4(), "admin")
         tampered = token[:-6] + "XXXXXX"
         app.dependency_overrides[get_db] = _db_override(_make_session())
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.get(
-                    "/users/me", headers={"Authorization": f"Bearer {tampered}"}
-                )
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.get("/users/me", headers={"Authorization": f"Bearer {tampered}"})
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 401
@@ -504,18 +541,15 @@ class TestGetMe:
         """
         from app.database.session import get_db
         from app.services.auth import create_access_token
+
         token = create_access_token(uuid.uuid4(), uuid.uuid4(), "admin")
 
         app.dependency_overrides[get_db] = _db_override(
             _make_session(_scalar(None))  # DB returns no matching user
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.get(
-                    "/users/me", headers={"Authorization": f"Bearer {token}"}
-                )
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.get("/users/me", headers={"Authorization": f"Bearer {token}"})
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 401
@@ -527,6 +561,7 @@ class TestGetMe:
         """
         from app.database.session import get_db
         from app.services.auth import create_access_token
+
         user = _make_user()
         user.is_active = False
         token = create_access_token(user.id, user.tenant_id, "admin")
@@ -535,12 +570,8 @@ class TestGetMe:
             _make_session(_scalar(user))  # DB returns inactive user
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
-                resp = await ac.get(
-                    "/users/me", headers={"Authorization": f"Bearer {token}"}
-                )
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+                resp = await ac.get("/users/me", headers={"Authorization": f"Bearer {token}"})
         finally:
             app.dependency_overrides.clear()
         assert resp.status_code == 401
@@ -550,14 +581,16 @@ class TestGetMe:
 # require_role dependency
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 class TestRequireRole:
     async def test_read_only_user_blocked_from_write_route(self, app):
         """require_role("write") must reject a read_only user with 403."""
-        from app.database.session import get_db
-        from app.api.dependencies.auth import require_role
-        from app.services.auth import create_access_token
         from fastapi import APIRouter
+
+        from app.api.dependencies.auth import require_role
+        from app.database.session import get_db
+        from app.services.auth import create_access_token
 
         user = _make_user("read_only")
         tenant = _make_tenant(user)
@@ -575,9 +608,7 @@ class TestRequireRole:
             _make_session(_scalar(user), _scalar(tenant))
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
                 resp = await ac.get(
                     "/_test/write-only",
                     headers={"Authorization": f"Bearer {token}"},
@@ -588,10 +619,11 @@ class TestRequireRole:
 
     async def test_admin_user_passes_write_role_check(self, app):
         """require_role("write") must pass an admin user (admin > write)."""
-        from app.database.session import get_db
-        from app.api.dependencies.auth import require_role
-        from app.services.auth import create_access_token
         from fastapi import APIRouter
+
+        from app.api.dependencies.auth import require_role
+        from app.database.session import get_db
+        from app.services.auth import create_access_token
 
         user = _make_user("admin")
         tenant = _make_tenant(user)
@@ -608,9 +640,7 @@ class TestRequireRole:
             _make_session(_scalar(user), _scalar(tenant))
         )
         try:
-            async with AsyncClient(
-                transport=ASGITransport(app=app), base_url="http://test"
-            ) as ac:
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
                 resp = await ac.get(
                     "/_test/write-only-2",
                     headers={"Authorization": f"Bearer {token}"},

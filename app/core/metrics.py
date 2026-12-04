@@ -1,4 +1,5 @@
 """Prometheus metric singletons — created once at module import."""
+
 from __future__ import annotations
 
 from prometheus_client import Counter, Gauge, Histogram

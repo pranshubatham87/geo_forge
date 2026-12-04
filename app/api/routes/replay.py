@@ -6,6 +6,7 @@ GET    /v1/replay            — list replay jobs (read_only role)
 GET    /v1/replay/{job_id}   — get a replay job (read_only role)
 DELETE /v1/replay/{job_id}   — cancel a replay job (write role)
 """
+
 from __future__ import annotations
 
 import uuid
@@ -13,7 +14,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies.auth import get_current_user, require_role
+from app.api.dependencies.auth import require_role
 from app.api.schemas.replay import (
     ReplayJobCreateRequest,
     ReplayJobListResponse,

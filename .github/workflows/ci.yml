@@ -137,6 +137,9 @@ jobs:
         run: alembic upgrade head
         env:
           DATABASE_URL: postgresql+asyncpg://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/${{ env.POSTGRES_DB }}
+          SECRET_KEY: ci-only-secret-key-not-used-by-migrations-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+          REDIS_URL: redis://localhost:6379/0
 
       - name: Run integration tests
         run: |

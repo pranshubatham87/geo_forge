@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from geoalchemy2 import Geometry
 from sqlalchemy import BigInteger, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
@@ -24,10 +24,9 @@ class LocationEvent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
     Retention: LOCATION_EVENT_RETENTION_DAYS (default 90 days).
     """
+
     __tablename__ = "location_events"
-    __table_args__ = (
-        UniqueConstraint("event_id", name="uq_location_events_event_id"),
-    )
+    __table_args__ = (UniqueConstraint("event_id", name="uq_location_events_event_id"),)
 
     # Stable client-supplied deduplication key
     event_id: Mapped[uuid.UUID] = mapped_column(nullable=False, index=True)
@@ -45,7 +44,7 @@ class LocationEvent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
     # Spatial — SRID 4326 (WGS84 lat/lon degrees)
     # For async queries, use use_st_prefix=True when constructing spatial ops.
-    point_geom: Mapped[Optional[Any]] = mapped_column(
+    point_geom: Mapped[Any | None] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326),
         nullable=True,  # set by worker after deserializing; NULL until processed
     )
@@ -53,17 +52,15 @@ class LocationEvent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     # Denormalized coordinates for queries that don't need PostGIS
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
-    speed: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    heading: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    speed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    heading: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Timestamps
     event_timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
     # ingested_at = created_at (inherited from CreatedAtMixin)
-    processed_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Event lifecycle state (RECEIVED, VALIDATED, DURABLY_ACCEPTED, PUBLISHED, PROCESSING, PROCESSED, DUPLICATE, LATE, TOO_LATE, FAILED)
     processing_state: Mapped[str] = mapped_column(
@@ -71,8 +68,8 @@ class LocationEvent(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     )
 
     # Kafka provenance — for investigation and replay
-    kafka_partition: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    kafka_offset: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    kafka_partition: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    kafka_offset: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     device: Mapped[Device] = relationship("Device", back_populates="location_events")
 
@@ -93,6 +90,7 @@ class LatestDeviceLocation(Base):
     PK is device_id — there is exactly one row per device.
     Retention: no expiry; row is updated in place.
     """
+
     __tablename__ = "latest_device_locations"
 
     device_id: Mapped[uuid.UUID] = mapped_column(
@@ -105,25 +103,21 @@ class LatestDeviceLocation(Base):
         index=True,
     )
 
-    point_geom: Mapped[Optional[Any]] = mapped_column(
+    point_geom: Mapped[Any | None] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326),
         nullable=True,
     )
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
-    speed: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    heading: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    speed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    heading: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     latest_event_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("location_events.event_id", ondelete="RESTRICT"),
         nullable=False,
     )
-    event_timestamp: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    event_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     device: Mapped[Device] = relationship("Device", back_populates="latest_location")
 

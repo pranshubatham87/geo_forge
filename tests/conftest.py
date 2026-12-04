@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-import os
 import pytest
-from unittest.mock import AsyncMock, patch
 
 
 @pytest.fixture(autouse=True)
 def reset_settings_cache():
     """Clear lru_cache on get_settings() between tests to avoid state leakage."""
     from app.core.config import get_settings
+
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()

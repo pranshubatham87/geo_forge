@@ -1,8 +1,9 @@
 """Integration tests for replay routes."""
+
 from __future__ import annotations
 
-import uuid
 import datetime as _dt
+import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -13,6 +14,7 @@ from httpx import ASGITransport, AsyncClient
 @pytest.fixture(scope="module")
 def app():
     import os
+
     os.environ.setdefault("SECRET_KEY", "a" * 64)
     os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://u:p@h:5432/db")
     os.environ.setdefault("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
@@ -21,11 +23,12 @@ def app():
     os.environ.setdefault("LOG_LEVEL", "DEBUG")
 
     from app.core.config import get_settings
+
     get_settings.cache_clear()
     get_settings()
 
-    from app.main import create_app
     from app.api.routes.replay import router as replay_router
+    from app.main import create_app
 
     app = create_app()
     # replay_router not yet wired in main.py (pending Phase 6 merge) — register here
@@ -34,7 +37,7 @@ def app():
 
 
 def _now():
-    return _dt.datetime.now(_dt.timezone.utc)
+    return _dt.datetime.now(_dt.UTC)
 
 
 def _make_user(role: str = "write"):
@@ -49,6 +52,7 @@ def _make_user(role: str = "write"):
 
 def _make_access_token(user):
     from app.services.auth import create_access_token
+
     return create_access_token(user_id=user.id, tenant_id=user.tenant_id, role=user.role)
 
 
@@ -61,18 +65,20 @@ def _make_session():
 def _db_override(session):
     async def _gen():
         yield session
+
     return _gen
 
 
 def _make_job_response(user, **overrides):
     from app.api.schemas.replay import ReplayJobResponse
+
     defaults = dict(
         id=uuid.uuid4(),
         tenant_id=user.tenant_id,
         created_by=user.id,
         stream_id="default",
-        source_start=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.timezone.utc),
-        source_end=_dt.datetime(2024, 1, 15, 23, 59, tzinfo=_dt.timezone.utc),
+        source_start=_dt.datetime(2024, 1, 15, 0, 0, tzinfo=_dt.UTC),
+        source_end=_dt.datetime(2024, 1, 15, 23, 59, tzinfo=_dt.UTC),
         status="PENDING",
         events_processed=0,
         events_total=None,
@@ -238,8 +244,8 @@ class TestListReplayJobs:
 
     async def test_list_replay_jobs_returns_200(self, app, client):
         from app.api.dependencies.auth import get_current_user
-        from app.database.session import get_db
         from app.api.schemas.replay import ReplayJobListResponse
+        from app.database.session import get_db
 
         user = _make_user(role="read_only")
         expected = ReplayJobListResponse(

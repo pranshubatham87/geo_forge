@@ -8,6 +8,7 @@ GET /v1/analytics/processing-lag  — event-time vs processing-time lag percenti
 All endpoints require at least read_only role.
 All endpoints scope results to the authenticated user's tenant_id.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -16,7 +17,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies.auth import get_current_user, require_role
+from app.api.dependencies.auth import require_role
 from app.api.schemas.analytics import (
     BoundingBox,
     HeatmapResponse,
@@ -45,7 +46,9 @@ _read_only = require_role("read_only")
 async def heatmap_endpoint(
     start_time: Annotated[datetime, Query(description="Start of interval (ISO-8601 with tz).")],
     end_time: Annotated[datetime, Query(description="End of interval (ISO-8601 with tz).")],
-    resolution: Annotated[int, Query(ge=0, le=15, description="H3 resolution (0=coarsest, 15=finest; default 7).")] = 7,
+    resolution: Annotated[
+        int, Query(ge=0, le=15, description="H3 resolution (0=coarsest, 15=finest; default 7).")
+    ] = 7,
     limit: Annotated[int, Query(ge=1, le=10000, description="Max H3 cells to return.")] = 1000,
     current_user: User = Depends(_read_only),
     db: AsyncSession = Depends(get_db),
@@ -76,8 +79,12 @@ async def traffic_endpoint(
     end_time: Annotated[datetime, Query(description="End of interval (ISO-8601 with tz).")],
     min_lat: Annotated[float, Query(ge=-90.0, le=90.0, description="Bounding box south latitude.")],
     max_lat: Annotated[float, Query(ge=-90.0, le=90.0, description="Bounding box north latitude.")],
-    min_lon: Annotated[float, Query(ge=-180.0, le=180.0, description="Bounding box west longitude.")],
-    max_lon: Annotated[float, Query(ge=-180.0, le=180.0, description="Bounding box east longitude.")],
+    min_lon: Annotated[
+        float, Query(ge=-180.0, le=180.0, description="Bounding box west longitude.")
+    ],
+    max_lon: Annotated[
+        float, Query(ge=-180.0, le=180.0, description="Bounding box east longitude.")
+    ],
     current_user: User = Depends(_read_only),
     db: AsyncSession = Depends(get_db),
 ) -> TrafficResponse:

@@ -2,11 +2,8 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Optional
 
-from sqlalchemy import (
-    Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
-)
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, CreatedAtMixin, UUIDPrimaryKeyMixin
@@ -25,10 +22,15 @@ class SpatialAggregation(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
     Retention: AGGREGATION_RETENTION_DAYS (default 365 days).
     """
+
     __tablename__ = "spatial_aggregations"
     __table_args__ = (
         UniqueConstraint(
-            "tenant_id", "h3_cell_id", "h3_resolution", "window_start", "window_end",
+            "tenant_id",
+            "h3_cell_id",
+            "h3_resolution",
+            "window_start",
+            "window_end",
             name="uq_spatial_aggregation_window",
         ),
     )
@@ -43,17 +45,13 @@ class SpatialAggregation(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     window_start: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, index=True
     )
-    window_end: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     device_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     event_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    avg_speed: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    avg_speed: Mapped[float | None] = mapped_column(Float, nullable=True)
     # created_at = first computed_at (from CreatedAtMixin)
-    computed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     is_finalized: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     def __repr__(self) -> str:
@@ -72,6 +70,7 @@ class ProcessingWindow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
 
     Statuses: OPEN, CANDIDATE (watermark passed), FINALIZED, LATE_EVENTS_ACCEPTED.
     """
+
     __tablename__ = "processing_windows"
 
     tenant_id: Mapped[uuid.UUID] = mapped_column(
@@ -80,22 +79,12 @@ class ProcessingWindow(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
         index=True,
     )
     window_type: Mapped[str] = mapped_column(String(50), nullable=False)
-    window_start: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    window_end: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
-    status: Mapped[str] = mapped_column(
-        String(30), nullable=False, default="OPEN", index=True
-    )
-    watermark_time: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="OPEN", index=True)
+    watermark_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     late_event_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    finalized_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    finalized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     def __repr__(self) -> str:
         return (
