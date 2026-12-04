@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,18 +13,9 @@ from app.models.tenant import Tenant
 from app.models.user import User
 from app.services.auth import InvalidTokenError, decode_access_token
 
-
-class _Bearer401(HTTPBearer):
-    """HTTPBearer that raises 401 (not 403) when Authorization header is absent."""
-
-    async def __call__(self, request: Request) -> HTTPAuthorizationCredentials | None:
-        try:
-            return await super().__call__(request)
-        except HTTPException:
-            raise HTTPException(status_code=401, detail="Bearer token required.")
-
-
-_bearer = _Bearer401(auto_error=True)
+# auto_error=True: raises HTTPException(403) for missing creds before get_db is resolved.
+# The app's HTTPException handler converts that 403 → 401 (see app/core/exceptions.py).
+_bearer = HTTPBearer(auto_error=True)
 
 # ---------------------------------------------------------------------------
 # Role ordering — higher index = more privileged
